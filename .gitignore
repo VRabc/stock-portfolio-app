@@ -1,0 +1,35 @@
+# ===== 数据库（含个人持仓信息，严禁上传）=====
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ===== Node / 前端 =====
+frontend/node_modules/
+npm-debug.log*
+
+# ===== 环境变量与密钥 =====
+.env
+.env.*
+*.pem
+*.key
+
+# ===== 本地工具配置 =====
+.nezha/
+
+# ===== 系统文件 =====
+.DS_Store
+Thumbs.db
+
+# ===== 日志与备份 =====
+*.log
+*.bak
+*.dump

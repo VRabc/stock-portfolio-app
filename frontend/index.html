@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>持仓管家</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 顶部导航 -->
+  <header class="top-bar">
+    <div class="logo-area">
+      <span class="app-logo">📊</span>
+      <div class="logo-tabs">
+        <span class="tab-btn active" data-view="holdings">持仓</span>
+        <span class="tab-btn" data-view="position">仓位管理</span>
+        <span class="tab-btn" data-view="watchlist">关注列表</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="refreshBtn" class="btn btn-primary">
+        🔄 刷新行情
+      </button>
+      <button id="lockNowBtn" class="btn btn-icon" title="锁定屏幕" style="font-size:16px;width:32px;height:32px;">🔒</button>
+      <button id="settingsBtn" class="btn btn-icon" title="设置" style="font-size:16px;width:32px;height:32px;">⚙️</button>
+      <span id="updateTime" class="update-time"></span>
+    </div>
+  </header>
+
+  <!-- ========== 主界面：资产总览 + 持仓表格 ========== -->
+  <div id="holdingsView">
+    <!-- 资产总览卡片 -->
+    <section class="asset-summary">
+      <div class="summary-card">
+        <div class="summary-label">总资产</div>
+        <div class="summary-value" id="totalAsset">¥ 0.00</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">总成本</div>
+        <div class="summary-value" id="totalCost">¥ 0.00</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">总盈亏</div>
+        <div class="summary-value profit" id="totalProfit">¥ 0.00</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">收益率</div>
+        <div class="summary-value profit" id="profitRate">0.00%</div>
+      </div>
+    </section>
+
+    <!-- 主体区域 -->
+    <div class="main-container">
+      <!-- 左侧账户列表 -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <span>账户列表</span>
+          <button id="addAccountBtn" class="btn-icon" title="添加账户">+</button>
+        </div>
+        <ul id="accountList" class="account-list">
+          <li class="account-item active" data-id="all">
+            <span class="account-name">全部账户</span>
+          </li>
+        </ul>
+      </aside>
+
+      <!-- 右侧持仓表格 -->
+      <main id="holdingsContent" class="content">
+        <div class="content-header">
+          <h3 id="currentAccountTitle">全部持仓</h3>
+          <button id="addHoldingBtn" class="btn btn-secondary">+ 添加持仓</button>
+        </div>
+
+        <!-- 全部账户 → 每账户一张饼图；具体账户 → 表格 -->
+        <div id="holdingsChartContainer" class="chart-container hidden"></div>
+
+        <div id="holdingsTableContainer" class="table-container">
+          <table class="holdings-table">
+            <thead>
+              <tr>
+                <th>序号</th>
+                <th>股票代码</th>
+                <th>股票名称</th>
+                <th id="accountColHeader">所属账户</th>
+                <th>市场</th>
+                <th class="num">持仓数量</th>
+                <th class="num">成本价</th>
+                <th class="num">现价</th>
+                <th class="num">市值</th>
+                <th class="num">盈亏</th>
+                <th class="num">收益率</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="holdingsBody">
+              <tr>
+                <td colspan="12" class="empty">暂无持仓数据，点击右上角添加</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ========== 关注列表页面 ========== -->
+  <div id="watchlistView" class="hidden">
+    <div class="content-header">
+      <h3>关注列表</h3>
+      <button id="addWatchlistBtn" class="btn btn-secondary">+ 添加关注</button>
+    </div>
+    <!-- 建仓测算：复用添加关注的双向补全与取价逻辑 -->
+    <div class="build-calc-card" style="margin:0 24px 16px;">
+      <h4 style="margin:0 0 12px;">建仓测算</h4>
+      <div class="build-calc-inputs">
+        <div class="build-form-group">
+          <label>账户</label>
+          <select id="wlbAccount"></select>
+        </div>
+        <div class="build-form-group">
+          <label>计算口径</label>
+          <select id="wlbMode">
+            <option value="plan">规划型（按目标仓位）</option>
+            <option value="cash">现金型（按可用现金）</option>
+          </select>
+        </div>
+        <div class="build-form-group">
+          <label>目标市场</label>
+          <select id="wlbMarket">
+            <option value="A">A股</option>
+            <option value="HK_US">港美股</option>
+          </select>
+        </div>
+        <div class="build-form-group" id="wlbPctWrap">
+          <label>市场目标仓位 %</label>
+          <input type="number" id="wlbMarketPct" placeholder="如 40" min="0" max="100" step="0.1">
+        </div>
+        <div class="build-form-group">
+          <label>股票代码</label>
+          <input type="text" id="wlbStockCode" placeholder="代码或名称">
+        </div>
+        <div class="build-form-group">
+          <label>股票名称</label>
+          <input type="text" id="wlbStockName" placeholder="可自动获取">
+        </div>
+        <div class="build-form-group">
+          <label>个股占市场 %</label>
+          <input type="number" id="wlbStockPct" placeholder="如 10" min="0" max="100" step="0.1">
+        </div>
+        <div class="build-form-group">
+          <label>已有数量</label>
+          <input type="number" id="wlbQty" placeholder="0" min="0" step="1">
+        </div>
+      </div>
+      <div class="search-suggest" id="wlbSuggest"></div>
+      <div class="build-calc-result" id="wlbResult"></div>
+    </div>
+    <div class="table-container" style="padding:0 24px 16px;">
+      <table class="holdings-table">
+        <thead>
+          <tr>
+            <th>序号</th>
+            <th>股票代码</th>
+            <th>股票名称</th>
+            <th>市场</th>
+            <th>关注日期</th>
+            <th class="num">关注价格</th>
+            <th class="num">当前价格</th>
+            <th class="num">涨跌幅</th>
+            <th class="num">股息率</th>
+            <th>关注笔记</th>
+            <th>评级</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="watchlistBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 添加关注弹窗 -->
+  <div id="watchlistModal" class="modal hidden">
+    <div class="modal-content" style="width:420px;">
+      <div class="modal-header">
+        <h3>添加关注</h3>
+        <span class="close" data-modal="watchlistModal">&times;</span>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>股票代码 *</label>
+            <input type="text" id="wlStockCode" placeholder="如：600519">
+          </div>
+          <div class="form-group">
+            <label>股票名称</label>
+            <input type="text" id="wlStockName" placeholder="可留空，自动获取">
+          </div>
+        </div>
+        <div class="search-suggest" id="watchlistSuggest"></div>
+        <div class="form-group">
+          <label>关注日期</label>
+          <input type="date" id="wlWatchedAt">
+        </div>
+        <input type="hidden" id="wlWatchedPrice">
+        <p class="preview-hint" id="wlHistoryPreview"></p>
+        <div class="form-row">
+          <div class="form-group">
+            <label>关注笔记</label>
+            <input type="text" id="wlNote" placeholder="记录关注理由">
+          </div>
+          <div class="form-group">
+            <label>评级</label>
+            <select id="wlRating">
+              <option value="A+">A+</option>
+              <option value="A" selected>A</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B">B</option>
+              <option value="B-">B-</option>
+              <option value="C">C</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-cancel" data-modal="watchlistModal">取消</button>
+        <button class="btn btn-primary" id="saveWatchlistBtn">保存</button>
+      </div>
+    </div>
+  </div>
+  <div id="positionView" class="hidden">
+    <!-- 仓位总览卡片（跨全宽，放在主容器外面） -->
+    <section class="position-overview">
+      <div class="summary-card position-card">
+        <div class="summary-label">总资产</div>
+        <div class="summary-value" id="positionTotalAsset">¥ 0</div>
+        <div class="position-pct-bar">
+          <div class="pct-fill pct-a" id="pctFillA"></div>
+          <div class="pct-fill pct-hk-us" id="pctFillHKUS"></div>
+        </div>
+        <div class="position-pct-text"><span id="positionAPct">0%</span> A股 ｜ <span id="positionHKUSPct">0%</span> 港美股</div>
+      </div>
+      <div class="summary-card position-card">
+        <div class="summary-label">A 股仓位</div>
+        <div class="summary-value" id="positionACNY">¥ 0</div>
+        <div class="position-category-list" id="positionCatA"></div>
+      </div>
+      <div class="summary-card position-card">
+        <div class="summary-label">港美股仓位</div>
+        <div class="summary-value" id="positionHKUS">¥ 0</div>
+        <div class="position-category-list" id="positionCatHKUS"></div>
+      </div>
+    </section>
+
+    <!-- 主体区域：左侧账户列表 + 右侧仓位管理内容 -->
+    <div class="main-container">
+      <!-- 左侧账户列表 -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <span>账户列表</span>
+        </div>
+        <ul id="positionAccountList" class="account-list">
+          <li class="account-item active" data-id="all">
+            <span class="account-name">全部账户</span>
+          </li>
+        </ul>
+      </aside>
+
+      <!-- 右侧仓位管理内容 -->
+      <main id="positionContent" class="content">
+        <div class="content-header">
+          <h3 id="positionAccountTitle">全部账户 - 仓位管理</h3>
+        </div>
+
+        <!-- 持仓明细 -->
+        <section class="position-details">
+          <div class="position-section">
+            <h4>A 股持仓明细</h4>
+            <div class="table-container">
+              <table class="position-table" id="positionTableA">
+                <thead>
+                  <tr>
+                    <th>序号</th>
+                    <th>股票代码</th>
+                    <th>股票名称</th>
+                    <th>类别</th>
+                    <th class="num">市值(CNY)</th>
+                    <th class="num">涨跌幅</th>
+                    <th class="num">仓位占比</th>
+                  </tr>
+                </thead>
+                <tbody id="positionBodyA">
+                  <tr><td colspan="7" class="empty">暂无 A 股持仓</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="position-section">
+            <h4>港美股持仓明细</h4>
+            <div class="table-container">
+              <table class="position-table" id="positionTableHKUS">
+                <thead>
+                  <tr>
+                    <th>序号</th>
+                    <th>股票代码</th>
+                    <th>股票名称</th>
+                    <th>类别</th>
+                    <th class="num">市值(CNY)</th>
+                    <th class="num">涨跌幅</th>
+                    <th class="num">仓位占比</th>
+                  </tr>
+                </thead>
+                <tbody id="positionBodyHKUS">
+                  <tr><td colspan="7" class="empty">暂无港美股持仓</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 现金管理 -->
+          <div class="position-section">
+            <h4>现金</h4>
+            <div class="table-container">
+              <table class="position-table" id="positionTableCash">
+                <thead>
+                  <tr>
+                    <th>序号</th>
+                    <th>币种</th>
+                    <th>类别</th>
+                    <th class="num">金额</th>
+                    <th class="num">折合 CNY</th>
+                    <th class="num">仓位占比</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="positionBodyCash">
+                  <tr><td colspan="7" class="empty">点击下方添加现金</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="cash-actions" style="margin-top: 8px;">
+              <select id="cashCurrency" class="cash-select" style="padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px;">
+                <option value="CNY">人民币 CNY</option>
+                <option value="HKD">港币 HKD</option>
+                <option value="USD">美元 USD</option>
+              </select>
+              <input type="number" id="cashAmount" class="cash-input" placeholder="金额" step="0.01" style="width:140px;padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px;margin-left:4px;">
+              <button id="addCashBtn" class="btn btn-secondary" style="padding:4px 12px;font-size:13px;margin-left:4px;">+ 添加现金</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- 添加账户弹窗 -->
+  <div id="accountModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>添加账户</h3>
+        <span class="close" data-modal="accountModal">&times;</span>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>账户名称 *</label>
+          <input type="text" id="accountName" placeholder="如：华泰证券、东方财富">
+        </div>
+        <div class="form-group">
+          <label>券商（可选）</label>
+          <input type="text" id="accountBroker" placeholder="如：华泰证券">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-cancel" data-modal="accountModal">取消</button>
+        <button class="btn btn-primary" id="saveAccountBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加持仓弹窗 -->
+  <div id="holdingModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>添加持仓</h3>
+        <span class="close" data-modal="holdingModal">&times;</span>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" id="holdingAccountGroup">
+          <label>所属账户 *</label>
+          <select id="holdingAccount">
+            <option value="">请选择账户</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>股票代码 *</label>
+            <input type="text" id="stockCode" placeholder="如：600519">
+          </div>
+          <div class="form-group">
+            <label>股票名称</label>
+            <input type="text" id="stockName" placeholder="可留空，自动获取">
+          </div>
+        </div>
+        <div class="search-suggest" id="holdingSuggest"></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>持仓数量 *</label>
+            <input type="number" id="stockQty" placeholder="股数" step="100">
+          </div>
+          <div class="form-group">
+            <label>成本价 *</label>
+            <input type="number" id="stockCost" placeholder="买入均价" step="0.01">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-cancel" data-modal="holdingModal">取消</button>
+        <button class="btn btn-primary" id="saveHoldingBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-content" style="width:420px;">
+      <div class="modal-header">
+        <h3>设置</h3>
+        <span class="close" data-modal="settingsModal">&times;</span>
+      </div>
+      <div class="modal-body">
+        <h4 style="font-size:14px;font-weight:600;margin-bottom:12px;color:#333;">隐私保护</h4>
+
+        <!-- 启用/关闭 -->
+        <div class="form-group" style="display:flex;align-items:center;justify-content:space-between;">
+          <label style="margin:0;cursor:pointer;">锁屏保护</label>
+          <label class="switch">
+            <input type="checkbox" id="lockEnabled">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <!-- 锁屏超时 -->
+        <div class="form-group">
+          <label>自动锁屏时间</label>
+          <select id="lockTimeout" class="form-select">
+            <option value="15000">15 秒</option>
+            <option value="30000" selected>30 秒</option>
+            <option value="60000">1 分钟</option>
+            <option value="120000">2 分钟</option>
+            <option value="300000">5 分钟</option>
+          </select>
+        </div>
+
+        <hr style="border:none;border-top:1px solid #f0f0f0;margin:16px 0;">
+
+        <!-- PIN 管理 -->
+        <div class="form-group" style="display:flex;align-items:center;justify-content:space-between;">
+          <label style="margin:0;">PIN 码</label>
+          <span id="pinStatusBadge" class="pin-badge pin-set">已设置</span>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn btn-secondary" id="changePinBtn" style="flex:1;padding:6px 0;font-size:13px;">修改 PIN</button>
+          <button class="btn btn-secondary" id="resetPinBtn" style="flex:1;padding:6px 0;font-size:13px;color:#f5222d;border-color:#f5222d;">重置 PIN</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-cancel" data-modal="settingsModal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 修改/设置 PIN 子弹窗 -->
+  <div id="pinModal" class="modal hidden">
+    <div class="modal-content" style="width:380px;">
+      <div class="modal-header">
+        <h3 id="pinModalTitle">修改 PIN</h3>
+        <span class="close" data-modal="pinModal">&times;</span>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" id="oldPinGroup">
+          <label>当前 PIN</label>
+          <input type="password" id="oldPinInput" class="form-input" maxlength="6" inputmode="numeric" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label>新 PIN</label>
+          <input type="password" id="newPinInput" class="form-input" placeholder="4-6 位数字" maxlength="6" inputmode="numeric" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label>确认新 PIN</label>
+          <input type="password" id="confirmPinInput" class="form-input" maxlength="6" inputmode="numeric" autocomplete="off">
+        </div>
+        <p class="lock-error" id="pinModalError"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-cancel" data-modal="pinModal">取消</button>
+        <button class="btn btn-primary" id="savePinBtn">保存</button>
+      </div>
+    </div>
+  </div>
+  <script src="browser-api.js"></script>
+  <script src="renderer.js"></script>
+
+  <!-- 锁屏遮罩 -->
+  <div id="lockScreen" class="lock-screen hidden">
+    <div class="lock-screen-bg"></div>
+    <div class="lock-screen-content">
+      <div class="lock-icon">🔒</div>
+      <h2 class="lock-title">隐私保护</h2>
+      <p class="lock-hint" id="lockHint">长时间未操作，内容已隐藏</p>
+
+      <!-- 解锁表单 -->
+      <div class="lock-form" id="lockPinForm">
+        <p class="lock-desc" id="lockDesc">输入 PIN 码解锁</p>
+        <input type="password" id="lockPinInput" class="lock-pin-input" placeholder="请输入 PIN 码" maxlength="6" autocomplete="off" inputmode="numeric">
+        <button class="btn btn-primary lock-unlock-btn" id="lockUnlockBtn">解锁</button>
+        <p class="lock-error" id="lockError"></p>
+      </div>
+
+      <!-- 首次设置 PIN -->
+      <div class="lock-form" id="lockSetupForm" style="display:none">
+        <p class="lock-desc">首次使用，请设置 PIN 码</p>
+        <input type="password" id="lockNewPinInput" class="lock-pin-input" placeholder="输入 PIN 码" maxlength="6" autocomplete="off" inputmode="numeric">
+        <input type="password" id="lockConfirmPinInput" class="lock-pin-input" placeholder="确认 PIN 码" maxlength="6" autocomplete="off" inputmode="numeric">
+        <button class="btn btn-primary lock-unlock-btn" id="lockSetPinBtn">设置</button>
+        <p class="lock-error" id="lockSetupError"></p>
+      </div>
+
+      <p class="lock-footer">数据仅存储在本地设备</p>
+    </div>
+  </div>
+</body>
+</html>

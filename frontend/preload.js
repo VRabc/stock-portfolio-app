@@ -1,0 +1,75 @@
+const { contextBridge } = require('electron');
+
+const API_BASE = 'http://127.0.0.1:5800/api';
+
+function apiFetch(url, options) {
+  return fetch(url, options).then(function(resp) {
+    return resp.json().then(function(data) {
+      if (data && data.error) {
+        console.error('[API Error]', data.code, data.message);
+      }
+      return data;
+    });
+  }).catch(function(e) {
+    console.error('[API Connection Error]', e.message);
+    return { error: true, code: 'NETWORK_ERROR', message: '无法连接后端服务' };
+  });
+}
+
+function apiGet(url) { return apiFetch(url); }
+function apiPost(url, data) {
+  return apiFetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+  });
+}
+function apiPut(url, data) {
+  return apiFetch(url, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+  });
+}
+function apiDelete(url) { return apiFetch(url, { method: 'DELETE' }); }
+
+contextBridge.exposeInMainWorld('api', {
+  getAccounts: function() { return apiGet(API_BASE + '/accounts'); },
+  addAccount: function(data) { return apiPost(API_BASE + '/accounts', data); },
+  deleteAccount: function(id) { return apiDelete(API_BASE + '/accounts/' + id); },
+  updateAccount: function(id, data) { return apiPut(API_BASE + '/accounts/' + id, data); },
+
+  getHoldings: function(accountId) {
+    var url = accountId ? API_BASE + '/holdings?account_id=' + accountId : API_BASE + '/holdings';
+    return apiGet(url);
+  },
+  addHolding: function(data) { return apiPost(API_BASE + '/holdings', data); },
+  updateHolding: function(id, data) { return apiPut(API_BASE + '/holdings/' + id, data); },
+  deleteHolding: function(id) { return apiDelete(API_BASE + '/holdings/' + id); },
+
+  refreshPrices: function() { return apiPost(API_BASE + '/refresh-prices'); },
+  getStock: function(code) { return apiGet(API_BASE + '/stock/' + code); },
+  searchStock: function(keyword) { return apiGet(API_BASE + '/search?q=' + encodeURIComponent(keyword)); },
+  getStockHistory: function(code, date) {
+    return apiGet(API_BASE + '/stock/' + encodeURIComponent(code) + '/history-preview?date=' + encodeURIComponent(date));
+  },
+
+  getAssetSummary: function(accountId) {
+    var url = accountId ? API_BASE + '/asset-summary?account_id=' + accountId : API_BASE + '/asset-summary';
+    return apiGet(url);
+  },
+  getAssetHistory: function(days) { return apiGet(API_BASE + '/asset-history?days=' + (days || 30)); },
+
+  getPositionSummary: function(accountId) {
+    var url = accountId ? API_BASE + '/position-summary?account_id=' + accountId : API_BASE + '/position-summary';
+    return apiGet(url);
+  },
+
+  getCash: function(accountId) {
+    var url = accountId ? API_BASE + '/cash?account_id=' + accountId : API_BASE + '/cash';
+    return apiGet(url);
+  },
+  upsertCash: function(data) { return apiPost(API_BASE + '/cash', data); },
+  deleteCash: function(accountId, currency) { return apiDelete(API_BASE + '/cash/' + accountId + '/' + currency); },
+
+  getWatchlist: function() { return apiGet(API_BASE + '/watchlist'); },
+  addWatchlist: function(data) { return apiPost(API_BASE + '/watchlist', data); },
+  updateWatchlist: function(id, data) { return apiPut(API_BASE + '/watchlist/' + id, data); },
+  deleteWatchlist: function(id) { return apiDelete(API_BASE + '/watchlist/' + id); }
+});
