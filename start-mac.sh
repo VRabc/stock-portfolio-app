@@ -13,9 +13,12 @@ if ! command -v python3 &> /dev/null; then
     exit 1
 fi
 
-# 安装 Python 依赖（首次运行）
-if [ ! -d "backend/__pycache__" ]; then
-    echo "📦 首次运行，正在安装 Python 依赖..."
+# 安装 Python 依赖
+# 判据用「依赖能否导入」，而不是 backend/__pycache__：
+# __pycache__ 是构建产物（已被 .gitignore 忽略），任何一次缓存清理都会让它消失，
+# 从而被误判成"首次运行"、反复触发 pip3 install（新版 macOS 还会直接报错）。
+if ! python3 -c "import flask, flask_cors, requests" >/dev/null 2>&1; then
+    echo "📦 缺少 Python 依赖，正在安装..."
     pip3 install -r backend/requirements.txt
 fi
 

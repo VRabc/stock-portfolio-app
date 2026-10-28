@@ -87,6 +87,56 @@
     getWatchlist: function() { return apiGet(API_BASE + '/watchlist'); },
     addWatchlist: function(data) { return apiPost(API_BASE + '/watchlist', data); },
     updateWatchlist: function(id, data) { return apiPut(API_BASE + '/watchlist/' + id, data); },
-    deleteWatchlist: function(id) { return apiDelete(API_BASE + '/watchlist/' + id); }
+    deleteWatchlist: function(id) { return apiDelete(API_BASE + '/watchlist/' + id); },
+
+    // 标的跟踪
+    getTrackPool: function(accountId) {
+      var url = accountId ? API_BASE + '/track/pool?account_id=' + accountId : API_BASE + '/track/pool';
+      return apiGet(url);
+    },
+    addTrackItem: function(data) { return apiPost(API_BASE + '/track/pool', data); },
+    updateTrackItem: function(id, data) { return apiPut(API_BASE + '/track/pool/' + id, data); },
+    deleteTrackItem: function(id) { return apiDelete(API_BASE + '/track/pool/' + id); },
+    refreshTrack: function(data) { return apiPost(API_BASE + '/track/refresh', data || {}); },
+    getTrackDetail: function(code, days) {
+      return apiGet(API_BASE + '/track/' + encodeURIComponent(code) + '/detail?days=' + (days || 60));
+    },
+    addTrackThesis: function(code, data) {
+      return apiPost(API_BASE + '/track/' + encodeURIComponent(code) + '/thesis', data);
+    },
+    getTrackRules: function(code, includeDisabled) {
+      var q = [];
+      if (code) q.push('code=' + encodeURIComponent(code));
+      if (includeDisabled) q.push('enabled_only=false');
+      return apiGet(API_BASE + '/track/rules' + (q.length ? '?' + q.join('&') : ''));
+    },
+    addTrackRule: function(data) { return apiPost(API_BASE + '/track/rules', data); },
+    updateTrackRule: function(id, data) { return apiPut(API_BASE + '/track/rules/' + id, data); },
+    deleteTrackRule: function(id) { return apiDelete(API_BASE + '/track/rules/' + id); },
+    getTrackAlerts: function(params) {
+      var q = [];
+      params = params || {};
+      if (params.status) q.push('status=' + encodeURIComponent(params.status));
+      if (params.code) q.push('code=' + encodeURIComponent(params.code));
+      if (params.limit) q.push('limit=' + params.limit);
+      return apiGet(API_BASE + '/track/alerts' + (q.length ? '?' + q.join('&') : ''));
+    },
+    updateTrackAlert: function(id, data) { return apiPost(API_BASE + '/track/alerts/' + id, data); },
+    readAllTrackAlerts: function() { return apiPost(API_BASE + '/track/alerts/read-all'); },
+    getTrackRuleMeta: function() { return apiGet(API_BASE + '/track/rule-meta'); },
+    // 浏览器模式降级为 Web Notification；未授权时不弹窗（页面内 toast 已提示）
+    notify: function(payload) {
+      try {
+        if (typeof Notification === 'undefined') return Promise.resolve({ ok: false, reason: 'unsupported' });
+        var p = payload || {};
+        var show = function() { new Notification(p.title || '持仓管家', { body: p.body || '' }); };
+        if (Notification.permission === 'granted') { show(); return Promise.resolve({ ok: true }); }
+        if (Notification.permission !== 'denied') {
+          Notification.requestPermission().then(function(r) { if (r === 'granted') show(); });
+        }
+      } catch (e) { /* 静默降级 */ }
+      return Promise.resolve({ ok: false });
+    },
+    onNotifyClick: function() { /* 浏览器模式无系统通知点击回传 */ }
   };
 })();

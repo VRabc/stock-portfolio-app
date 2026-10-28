@@ -1,3 +1,10 @@
+// ========== 数值格式化（与主界面统一：价格/金额 3 位小数） ==========
+var MONEY_FMT = { minimumFractionDigits: 3, maximumFractionDigits: 3 };
+function fmtMoney(v) {
+  var n = Number(v);
+  return isFinite(n) ? n.toLocaleString('zh-CN', MONEY_FMT) : '0.000';
+}
+
 // ========== 仓位管理页面逻辑 ==========
 var currentAccountId = 'all';
 var accounts = [];
@@ -118,17 +125,17 @@ function renderPositionSummary(data) {
     (data.account_name || '全部账户') + ' - 仓位管理';
 
   var totalCny = data.total_cny || 0;
-  document.getElementById('positionTotalAsset').textContent = '¥ ' + totalCny.toLocaleString();
+  document.getElementById('positionTotalAsset').textContent = '¥ ' + fmtMoney(totalCny);
 
   var markets = data.markets || {};
   var aMarket = markets.A || { total_cny: 0, percentage: 0, holdings: [] };
   var hkusMarket = markets.HK_US || { total_cny: 0, percentage: 0, holdings: [] };
 
-  document.getElementById('positionACNY').textContent = '¥ ' + ((aMarket.total_cny || 0).toLocaleString());
+  document.getElementById('positionACNY').textContent = '¥ ' + fmtMoney(aMarket.total_cny || 0);
   document.getElementById('positionAPct').textContent = ((aMarket.percentage || 0).toFixed(1)) + '%';
   document.getElementById('pctFillA').style.width = (aMarket.percentage || 0) + '%';
 
-  document.getElementById('positionHKUS').textContent = '¥ ' + ((hkusMarket.total_cny || 0).toLocaleString());
+  document.getElementById('positionHKUS').textContent = '¥ ' + fmtMoney(hkusMarket.total_cny || 0);
   document.getElementById('positionHKUSPct').textContent = ((hkusMarket.percentage || 0).toFixed(1)) + '%';
   document.getElementById('pctFillHKUS').style.width = (hkusMarket.percentage || 0) + '%';
 
@@ -151,7 +158,7 @@ function renderHoldingsTable(tbodyId, holdings, colSpan) {
       html += '<tr>';
       html += '<td>' + h.stock_code + '</td>';
       html += '<td>' + (h.stock_name || '-') + '</td>';
-      html += '<td class="num">¥ ' + ((h.market_value_cny || 0).toLocaleString()) + '</td>';
+      html += '<td class="num">¥ ' + fmtMoney(h.market_value_cny || 0) + '</td>';
       html += '<td class="num">' + ((h.percentage || 0).toFixed(1)) + '%</td>';
       html += '</tr>';
     }
@@ -166,7 +173,7 @@ function renderHoldingsTable(tbodyId, holdings, colSpan) {
       html += '<td>' + h.stock_code + '</td>';
       html += '<td>' + (h.stock_name || '-') + '</td>';
       html += '<td><span class="market-badge market-' + marketClass + '">' + marketLabel + '</span></td>';
-      html += '<td class="num">¥ ' + ((h.market_value_cny || 0).toLocaleString()) + '</td>';
+      html += '<td class="num">¥ ' + fmtMoney(h.market_value_cny || 0) + '</td>';
       html += '<td class="num">' + ((h.percentage || 0).toFixed(1)) + '%</td>';
       html += '</tr>';
     }

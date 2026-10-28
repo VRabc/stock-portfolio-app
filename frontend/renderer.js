@@ -36,12 +36,32 @@ var store = (function() {
   };
 })();
 
+// ========== 数值格式化（全站统一精度） ==========
+// 价格与金额：3 位小数；百分比：2 位；汇率：4 位
+var DEC_NUM = 3;
+var DEC_PCT = 2;
+var MONEY_FMT = { minimumFractionDigits: DEC_NUM, maximumFractionDigits: DEC_NUM };
+
+// 价格 / 金额：固定 3 位小数（无千分位，用于表格单元格）
+function fmtNum(v) {
+  var n = Number(v);
+  return isFinite(n) ? n.toFixed(DEC_NUM) : '0.000';
+}
+
+// 价格 / 金额：千分位 + 3 位小数
+function fmtMoney(v) {
+  var n = Number(v);
+  return isFinite(n) ? n.toLocaleString('zh-CN', MONEY_FMT) : '0.000';
+}
+
 // ========== 初始化 ==========
 document.addEventListener('DOMContentLoaded', function() {
   loadAccounts();
   loadHoldings();
   loadAssetSummary();
   bindEvents();
+  // 每次启动自动刷新一次行情（延后执行，等本地后端服务就绪）
+  setTimeout(function() { autoRefreshOnStartup(); }, 800);
 });
 
 // ========== 事件绑定 ==========
@@ -80,7 +100,15 @@ function bindEvents() {
   }
 
   // 按钮事件
-  document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
+  document.getElementById('refreshBtn').addEventListener('click', function() {
+    // 标的跟踪页下，顶部刷新按钮语义切换为「刷新跟踪指标快照」
+    if (typeof isTrackingViewVisible === 'function' && isTrackingViewVisible() &&
+        typeof tkRefresh === 'function') {
+      tkRefresh('light');
+      return;
+    }
+    refreshPrices();
+  });
   document.getElementById('addAccountBtn').addEventListener('click', function() { openModal('accountModal'); });
   document.getElementById('saveAccountBtn').addEventListener('click', saveAccount);
   document.getElementById('addHoldingBtn').addEventListener('click', function() { prepareHoldingModal(); openModal('holdingModal'); });
@@ -135,6 +163,7 @@ function switchView(view) {
   var holdingsView = document.getElementById('holdingsView');
   var positionView = document.getElementById('positionView');
   var watchlistView = document.getElementById('watchlistView');
+  var trackingView = document.getElementById('trackingView');
   if (holdingsView && positionView) {
     holdingsView.classList.toggle('hidden', view !== 'holdings');
     positionView.classList.toggle('hidden', view !== 'position');
@@ -142,11 +171,16 @@ function switchView(view) {
   if (watchlistView) {
     watchlistView.classList.toggle('hidden', view !== 'watchlist');
   }
+  if (trackingView) {
+    trackingView.classList.toggle('hidden', view !== 'tracking');
+  }
 
   if (view === 'position') {
     loadPositionSummaryData();
   } else if (view === 'watchlist') {
     loadWatchlist();
+  } else if (view === 'tracking' && typeof loadTrackPool === 'function') {
+    loadTrackPool();
   }
 }
 
@@ -533,7 +567,7 @@ function renderDonutCharts() {
     html += '<svg width="' + s + '" height="' + s + '" viewBox="0 0 ' + s + ' ' + s + '">';
     html += segs;
     html += '<text x="120" y="115" text-anchor="middle" font-size="12" font-weight="600" fill="#666">总资产</text>';
-    html += '<text x="120" y="136" text-anchor="middle" font-size="14" font-weight="700" fill="#1a1a1a">¥' + total.toLocaleString() + '</text>';
+    html += '<text x="120" y="136" text-anchor="middle" font-size="14" font-weight="700" fill="#1a1a1a">¥' + fmtMoney(total) + '</text>';
     html += '</svg>';
     html += '<div class="chart-card-legend">';
     html += '<div class="chart-card-legend-item"><span class="legend-dot" style="background:#1890ff"></span>A 股 <span class="legend-pct">' + pct('A') + '%</span></div>';
@@ -559,8 +593,8 @@ function renderHoldingsDetailTable() {
     var price = h.current_price || '-';
     var marketLabel = { A: 'A股', HK: '港股', US: '美股' }[h.market] || 'A股';
     var currencySymbol = { A: '¥', HK: 'HK$', US: 'US$' }[h.market] || '¥';
-    var cnyMarket = h.market_value_cny !== undefined ? h.market_value_cny.toLocaleString() : '-';
-    var cnyProfit = h.profit_cny !== undefined ? (h.profit_cny >= 0 ? '+' : '') + h.profit_cny.toFixed(2) : '-';
+    var cnyMarket = h.market_value_cny !== undefined ? fmtMoney(h.market_value_cny) : '-';
+    var cnyProfit = h.profit_cny !== undefined ? (h.profit_cny >= 0 ? '+' : '') + fmtNum(h.profit_cny) : '-';
     var profitRate = h.profit_rate >= 0 ? '+' + h.profit_rate.toFixed(2) : h.profit_rate.toFixed(2);
     return '<tr>' +
       '<td class="num row-index">' + (idx + 1) + '</td>' +
@@ -571,9 +605,9 @@ function renderHoldingsDetailTable() {
       '<td contenteditable="true" data-field="quantity" data-id="' + h.id + '" class="num">' + h.quantity + '</td>' +
       '<td class="num cost-cell">' +
         '<span class="cost-currency">' + currencySymbol + '</span>' +
-        '<span contenteditable="true" data-field="cost_price" data-id="' + h.id + '" class="cost-edit-value">' + h.cost_price.toFixed(2) + '</span>' +
+        '<span contenteditable="true" data-field="cost_price" data-id="' + h.id + '" class="cost-edit-value">' + fmtNum(h.cost_price) + '</span>' +
       '</td>' +
-      '<td class="num">' + (typeof price === 'number' ? currencySymbol + price.toFixed(2) : price) + '</td>' +
+      '<td class="num">' + (typeof price === 'number' ? currencySymbol + fmtNum(price) : price) + '</td>' +
       '<td class="num">¥ ' + cnyMarket + '</td>' +
       '<td class="num ' + profitClass + '">¥ ' + cnyProfit + '</td>' +
       '<td class="num ' + profitClass + '">' + profitRate + '%</td>' +
@@ -938,7 +972,7 @@ try {
         document.getElementById('stockQty').value = '';
         document.getElementById('stockCost').value = '';
         var savedName = result.stock_name ? '「' + result.stock_name + '」' : '';
-        var savedPrice = result.current_price ? ' 现价 ' + result.current_price : '';
+        var savedPrice = result.current_price ? ' 现价 ' + fmtNum(result.current_price) : '';
         showToast('添加持仓成功' + savedName + savedPrice, 'success');
         await loadHoldings();
         await loadAssetSummary();
@@ -1050,12 +1084,17 @@ function hideStockSuggest(suggestId) {
 }
 
 // ========== 行情刷新 ==========
+// 返回 true 表示刷新成功，供启动自动刷新判断是否需要重试
 async function refreshPrices() {
   var btn = document.getElementById('refreshBtn');
   btn.disabled = true;
   btn.textContent = '刷新中...';
+  var ok = false;
   try {
     var result = await window.api.refreshPrices();
+    if (!result || result.error) {
+      throw new Error((result && result.message) || '后端服务未就绪');
+    }
     await loadHoldings();
     await loadAssetSummary();
     loadPositionSummaryData();
@@ -1071,6 +1110,7 @@ async function refreshPrices() {
     if (total > 0) msg += ' 持仓(' + updated + '/' + total + ')';
     if (wlTotal > 0) msg += ' 关注(' + wlUpdated + '/' + wlTotal + ')';
     showToast(msg, 'success');
+    ok = true;
   } catch (e) {
     console.error('刷新行情失败', e);
     showToast('刷新行情失败，请检查网络', 'error');
@@ -1078,22 +1118,40 @@ async function refreshPrices() {
     btn.disabled = false;
     btn.textContent = '🔄 刷新行情';
   }
+  return ok;
 }
+
+// ========== 启动时自动刷新行情 ==========
+// 后端服务可能比前端窗口晚就绪：失败时按 1.5s 递增退避，最多重试 2 次
+var _autoRefreshRunning = false;
+function autoRefreshOnStartup(attempt) {
+  attempt = attempt || 1;
+  if (_autoRefreshRunning) return;
+  _autoRefreshRunning = true;
+  return refreshPrices().then(function(ok) {
+    _autoRefreshRunning = false;
+    if (ok && typeof window.tkSyncBadge === 'function') window.tkSyncBadge();
+    if (!ok && attempt < 3) {
+      setTimeout(function() { autoRefreshOnStartup(attempt + 1); }, attempt * 1500);
+    }
+  });
+}
+
 
 // ========== 资产统计 ==========
 async function loadAssetSummary() {
   try {
     var accId = store.state.currentAccountId === 'all' ? null : store.state.currentAccountId;
     var data = await window.api.getAssetSummary(accId);
-    document.getElementById('totalAsset').textContent = '¥ ' + data.total_asset.toLocaleString();
-    document.getElementById('totalCost').textContent = '¥ ' + data.total_cost.toLocaleString();
+    document.getElementById('totalAsset').textContent = '¥ ' + fmtMoney(data.total_asset);
+    document.getElementById('totalCost').textContent = '¥ ' + fmtMoney(data.total_cost);
 
     var profitEl = document.getElementById('totalProfit');
     var rateEl = document.getElementById('profitRate');
     var profitClass = data.total_profit >= 0 ? 'positive' : 'negative';
     profitEl.className = 'summary-value profit ' + profitClass;
     rateEl.className = 'summary-value profit ' + profitClass;
-    profitEl.textContent = (data.total_profit >= 0 ? '¥ +' : '¥ ') + data.total_profit.toLocaleString();
+    profitEl.textContent = (data.total_profit >= 0 ? '¥ +' : '¥ ') + fmtMoney(data.total_profit);
     rateEl.textContent = (data.profit_rate >= 0 ? '+' : '') + data.profit_rate.toFixed(2) + '%';
 
     var rates = data.exchange_rates || {};
@@ -1116,6 +1174,7 @@ function closeModal(id) {
 // ========== 仓位管理页面逻辑 ==========
 async function loadPositionSummaryData() {
   _wlbPosData = null; // 账户/数据切换后重置建仓测算基准
+  _wlbManualQty = false; // 同步退出「已有数量」手动覆盖
   try {
     var accId = store.state.currentAccountId === 'all' ? null : store.state.currentAccountId;
     var data = await window.api.getPositionSummary(accId);
@@ -1130,7 +1189,7 @@ function renderPositionSummary(data) {
     (data.account_name || '全部账户') + ' - 仓位管理';
 
   var totalCny = data.total_cny || 0;
-  document.getElementById('positionTotalAsset').textContent = '¥ ' + totalCny.toLocaleString();
+  document.getElementById('positionTotalAsset').textContent = '¥ ' + fmtMoney(totalCny);
 
   var markets = data.markets || {};
   var aMarket = markets.A || { total_cny: 0, percentage: 0, holdings: [], categories: {} };
@@ -1139,8 +1198,8 @@ function renderPositionSummary(data) {
   var aBase = aMarket.total_with_cash_cny || aMarket.total_cny || 0;
   var hBase = hkusMarket.total_with_cash_cny || hkusMarket.total_cny || 0;
 
-  document.getElementById('positionACNY').textContent = '¥ ' + aBase.toLocaleString();
-  document.getElementById('positionHKUS').textContent = '¥ ' + hBase.toLocaleString();
+  document.getElementById('positionACNY').textContent = '¥ ' + fmtMoney(aBase);
+  document.getElementById('positionHKUS').textContent = '¥ ' + fmtMoney(hBase);
 
   // 总资产卡分段条：A股 / 港美股 各占（持仓+对应现金）占总资产比例，两者合计应为 100%
   var totalAll = data.total_cny || 0;
@@ -1170,31 +1229,50 @@ function renderCategorySummary(categories) {
     var cls = k === '股权类' ? 'cat-equity' : (k === '债权类' ? 'cat-debt' : (k === '现金类' ? 'cat-cash' : 'cat-other'));
     html += '<div class="position-cat-row"><span class="cat-dot ' + cls + '"></span>' +
       '<span class="cat-name">' + k + '</span>' +
-      '<span class="cat-amount">¥ ' + item.total_cny.toLocaleString() + '</span>' +
+      '<span class="cat-amount">¥ ' + fmtMoney(item.total_cny) + '</span>' +
       '<span class="cat-pct">' + (item.pct || 0).toFixed(1) + '%</span></div>';
   });
   return html || '<div class="position-cat-empty">暂无分类数据</div>';
 }
 
 // ========== 建仓测算（关注列表页） ==========
+//
+// 口径要点：
+// 1) 「已有数量」优先判断该标的当前是否已持仓：命中则直接复用现有持仓数量并锁定输入；
+// 2) 港美股按标的所属市场的 币种 / 交易单位(每手) / 最小变动价位 测算，
+//    建议买入金额与数量以原生币种呈现（并附人民币等值），与券商加仓口径一致。
+
+var _wlbPosData = null;      // position-summary 结果（含 exchange_rates）
+var _wlbPrice = null;        // 现价（原生币种）
+var _wlbRule = null;         // 标的交易规则（来自 /api/stock 的 rule）
+var _wlbManualQty = false;   // 「已有数量」是否被手动覆盖
+var _wlbQtyAuto = false;     // 本次「已有数量」是否来自持仓复用
+var _wlbQtyCode = null;      // 「已有数量」当前值对应的标的（防止换股后串值）
 
 // 复用关注弹窗的双向补全与取价：名称→代码用 searchAndSuggest，代码→名称/现价用 getStock
 function bindWatchlistBuildCalc() {
   var codeInput = document.getElementById('wlbStockCode');
   var nameInput = document.getElementById('wlbStockName');
-  if (codeInput) codeInput.addEventListener('blur', function() { wlbLookupByCode(); });
+  if (codeInput) codeInput.addEventListener('blur', wlbLookupByCode);
   if (nameInput) nameInput.addEventListener('blur', wlbLookupByName);
-  ['wlbMarket', 'wlbMarketPct', 'wlbStockPct', 'wlbQty'].forEach(function(id) {
+  ['wlbMarket', 'wlbMarketPct', 'wlbStockPct'].forEach(function(id) {
     var el = document.getElementById(id);
     if (el) el.addEventListener('input', wlbCalcRun);
+  });
+  // 已有数量：用户一旦手动改动，即退出自动复用
+  var qtyEl = document.getElementById('wlbQty');
+  if (qtyEl) qtyEl.addEventListener('input', function() {
+    if (!qtyEl.readOnly) _wlbManualQty = true;
+    wlbCalcRun();
   });
   // 切换市场保持现有标的，直接重算
   var marketEl = document.getElementById('wlbMarket');
   if (marketEl) marketEl.addEventListener('change', wlbCalcRun);
-  // 切换账户时重置数据基准并重算
+  // 切换账户时重置数据基准与复用状态并重算
   var accEl = document.getElementById('wlbAccount');
   if (accEl) accEl.addEventListener('change', function() {
     _wlbPosData = null;
+    _wlbManualQty = false;
     wlbCalcRun();
   });
   // 切换计算口径：现金型隐藏"市场目标仓位%"
@@ -1204,12 +1282,8 @@ function bindWatchlistBuildCalc() {
     if (pctWrap) pctWrap.style.display = modeEl.value === 'plan' ? '' : 'none';
     wlbCalcRun();
   });
-  // 初始化账户下拉（复用账户列表数据）
   if (accEl) wlbLoadAccounts();
 }
-
-var _wlbPosData = null;
-var _wlbPrice = null;
 
 async function wlbLoadAccounts() {
   var accEl = document.getElementById('wlbAccount');
@@ -1241,22 +1315,141 @@ async function wlbEnsureData() {
   } catch (e) { _wlbPosData = null; }
 }
 
-// 代码 → 名称 + 现价
+// 代码归一化：兼容 H 前缀 / US 前缀 / 港股 4-5 位补零
+function wlbNormalizeCode(code) {
+  var s = String(code == null ? '' : code).trim().toUpperCase();
+  if (!s) return '';
+  s = s.replace(/^(US|NASDAQ|NYSE)\s*/, '');
+  if (/^H\d{4,5}$/.test(s)) s = s.slice(1);
+  if (/^\d{1,5}$/.test(s)) s = s.padStart(5, '0');
+  return s;
+}
+
+// 在当前账户持仓中查找该标的（跨 A / 港美股 两个分组）
+function wlbFindHolding(code) {
+  var token = wlbNormalizeCode(code);
+  if (!token || !_wlbPosData || !_wlbPosData.markets) return null;
+  var groups = Object.keys(_wlbPosData.markets);
+  for (var i = 0; i < groups.length; i++) {
+    var list = _wlbPosData.markets[groups[i]].holdings || [];
+    for (var j = 0; j < list.length; j++) {
+      if (wlbNormalizeCode(list[j].stock_code) === token) {
+        return { holding: list[j], group: groups[i] };
+      }
+    }
+  }
+  return null;
+}
+
+function wlbFxFor(currency, rates) {
+  rates = rates || {};
+  if (currency === 'HKD') return rates.HKD_CNY || 1;
+  if (currency === 'USD') return rates.USD_CNY || 1;
+  return 1;
+}
+
+// 后端规则缺失时的兜底（正常情况下以 /api/stock 返回的 rule 为准）
+function wlbFallbackRule(group) {
+  if (group === 'A') {
+    return { market: 'A', label: 'A股', currency: 'CNY', symbol: '¥',
+             lot: 100, min_lot: 100, tick: 0.01, tick_note: '0.01 CNY', lot_note: '100 股/手' };
+  }
+  return { market: 'HK', label: '港美股', currency: 'HKD', symbol: 'HK$',
+           lot: 100, min_lot: 100, tick: 0.05, tick_note: '', lot_note: '每手股数因股而异' };
+}
+
+// 按交易单位向下取整（不足最小首笔 → 0）
+function wlbRoundToLot(qty, rule) {
+  if (!(qty > 0)) return 0;
+  var lot = rule && rule.lot > 0 ? rule.lot : 1;
+  var minLot = rule && rule.min_lot > 0 ? rule.min_lot : lot;
+  var n = Math.floor(qty / lot) * lot;
+  return n >= minLot ? n : 0;
+}
+
+// 同步「已有数量」输入框：已持仓 → 自动复用并锁定；未持仓 → 保持可编辑
+function wlbSyncQtyInput(rule) {
+  var qtyEl = document.getElementById('wlbQty');
+  var badge = document.getElementById('wlbQtyBadge');
+  var hint = document.getElementById('wlbQtyHint');
+  var codeEl = document.getElementById('wlbStockCode');
+  _wlbQtyAuto = false;
+  if (!qtyEl) return 0;
+
+  if (rule && rule.lot > 0) qtyEl.step = rule.lot;
+
+  var code = codeEl ? codeEl.value.trim() : '';
+  var token = wlbNormalizeCode(code);
+  // 标的一旦变化，清空上一只标的的「已有数量」，避免串值
+  if (token !== _wlbQtyCode) {
+    _wlbQtyCode = token;
+    _wlbManualQty = false;
+    qtyEl.value = '';
+  }
+  var hit = token ? wlbFindHolding(code) : null;
+
+  function applyOverride() {
+    _wlbManualQty = true;
+    qtyEl.readOnly = false;
+    if (badge) badge.classList.add('hidden');
+    qtyEl.focus();
+    if (hint) hint.textContent = '已切换为手动填写';
+    wlbCalcRun();
+  }
+
+  if (hit && !_wlbManualQty) {
+    // 已持仓：直接读取并复用现有持仓数量
+    qtyEl.value = hit.holding.quantity;
+    qtyEl.readOnly = true;
+    _wlbQtyAuto = true;
+    if (badge) badge.classList.remove('hidden');
+    if (hint) {
+      hint.innerHTML = '已复用 ' + hit.holding.quantity + ' 股 · ' +
+        '<span class="bc-link" id="wlbQtyOverride">手动覆盖</span>';
+      var a = document.getElementById('wlbQtyOverride');
+      if (a) a.addEventListener('click', applyOverride);
+    }
+    return parseFloat(qtyEl.value) || 0;
+  }
+
+  qtyEl.readOnly = false;
+  if (badge) badge.classList.add('hidden');
+  if (hint) {
+    if (hit && _wlbManualQty) {
+      hint.innerHTML = '手动填写 · <span class="bc-link" id="wlbQtyRestore">恢复复用 ' +
+        hit.holding.quantity + ' 股</span>';
+      var b = document.getElementById('wlbQtyRestore');
+      if (b) b.addEventListener('click', function() {
+        _wlbManualQty = false;
+        wlbCalcRun();
+      });
+    } else {
+      hint.textContent = rule ? rule.lot_note : '未持仓，可手动填写';
+    }
+  }
+  return parseFloat(qtyEl.value) || 0;
+}
+
+// 代码 → 名称 + 现价 + 交易规则
 async function wlbLookupByCode() {
   var codeInput = document.getElementById('wlbStockCode');
   var nameInput = document.getElementById('wlbStockName');
   var code = codeInput.value.trim();
   if (!code) return;
+  _wlbManualQty = false;
   try {
     var res = await window.api.getStock(code);
     if (res && res.success && res.data) {
       var d = res.data;
       if (d.name) nameInput.value = d.name;
       _wlbPrice = d.price || null;
+      _wlbRule = d.rule || null;
+      wlbSyncMarketSelect(_wlbRule); // 按标的实际市场自动切换「目标市场」
     } else {
       _wlbPrice = null;
+      _wlbRule = null;
     }
-  } catch (e) { _wlbPrice = null; }
+  } catch (e) { _wlbPrice = null; _wlbRule = null; }
   wlbCalcRun();
 }
 
@@ -1268,33 +1461,45 @@ async function wlbLookupByName() {
   if (codeInput.value.trim()) return;
   var name = nameInput.value.trim();
   if (!name) { hideStockSuggest('wlbSuggest'); return; }
+  _wlbManualQty = false;
   await searchAndSuggest(name, 'wlbSuggest', async function(item) {
     codeInput.value = item.code;
     nameInput.value = item.name;
     try {
       var res = await window.api.getStock(item.code);
-      _wlbPrice = (res && res.success && res.data && res.data.price) ? res.data.price : null;
-    } catch (e) { _wlbPrice = null; }
+      var d = res && res.success ? res.data : null;
+      _wlbPrice = d && d.price ? d.price : null;
+      _wlbRule = d && d.rule ? d.rule : null;
+      wlbSyncMarketSelect(_wlbRule);
+    } catch (e) { _wlbPrice = null; _wlbRule = null; }
     wlbCalcRun();
   });
 }
 
-// 计算：市场目标市值 = 总资产×市场%；个股目标 = 市场目标×个股占市场%；买入量 = ⌊(个股目标−已有市值)/现价⌋
+// 按标的实际市场同步「目标市场」下拉（A / 港美股）
+function wlbSyncMarketSelect(rule) {
+  var el = document.getElementById('wlbMarket');
+  if (!el || !rule) return;
+  var group = rule.market === 'A' ? 'A' : 'HK_US';
+  if (el.value !== group) el.value = group;
+}
+
+function wlbMoney(cny) { return '¥ ' + fmtMoney(cny); }
+
+// 测算主流程：市场基准（人民币）→ 折算标的币种 → 按整手得出加仓数量
 function wlbCalcRun() {
   wlbEnsureData().then(function() {
     var marketEl = document.getElementById('wlbMarket');
     var modeEl = document.getElementById('wlbMode');
     var marketPctEl = document.getElementById('wlbMarketPct');
     var stockPctEl = document.getElementById('wlbStockPct');
-    var qtyEl = document.getElementById('wlbQty');
     var resultEl = document.getElementById('wlbResult');
     if (!resultEl) return;
 
     var mode = modeEl ? modeEl.value : 'plan';
-    var market = marketEl.value;
+    var group = marketEl.value;
     var marketPct = parseFloat(marketPctEl.value);
     var stockPct = parseFloat(stockPctEl.value);
-    var qty = parseFloat(qtyEl.value) || 0;
     var price = _wlbPrice;
 
     // 规划型必须有市场目标仓位%；现金型无需
@@ -1306,7 +1511,8 @@ function wlbCalcRun() {
     var totalCny = pos && pos.total_cny ? pos.total_cny : 0;
     if (!totalCny) { resultEl.innerHTML = '<div class="bc-hint">未获取到总资产</div>'; return; }
 
-    var m = pos.markets[market];
+    var m = pos.markets ? pos.markets[group] : null;
+    var rates = pos.exchange_rates || {};
     // 该市场资金量 = 持仓 + 现金（个股占比的分母基准）
     var marketBaseCny = m ? (m.total_with_cash_cny || m.total_cny || 0) : 0;
     // 该市场可用现金（现金型约束）
@@ -1314,58 +1520,88 @@ function wlbCalcRun() {
     if (m && m.categories && m.categories['现金类']) marketCashCny = m.categories['现金类'].total_cny || 0;
     if (!marketCashCny && m) marketCashCny = Math.max(0, marketBaseCny - (m.total_cny || 0));
 
-    // 个股目标市值 = 该市场资金量 × 个股占市场%（建仓后个股占该市场资金量的比例）
-    var stockTargetCny = marketBaseCny * stockPct / 100;
-    var existingCny = price * qty;
-    var buyCny = stockTargetCny - existingCny;
-    var buyQty = buyCny > 0 ? Math.floor(buyCny / price) : 0;
-    var actualCny = buyQty * price;
+    // 标的交易规则（券商加仓口径）：币种 / 每手 / 最小变动价位
+    var rule = _wlbRule || wlbFallbackRule(group);
+    // 后端未返回汇率（旧版后端）时无法换算港美股口径，明确提示而非给出错误数字
+    if (rule.currency !== 'CNY' && !pos.exchange_rates) {
+      resultEl.innerHTML = '<div class="bc-hint">港美股测算需要汇率字段，请重启应用以更新后端</div>';
+      return;
+    }
+    var fx = wlbFxFor(rule.currency, rates);
+    var isCny = rule.currency === 'CNY';
+    var sym = rule.symbol || '';
 
-    // 口径差异：规划型用"市场目标仓位%"约束补仓空间；现金型用"可用现金"约束
-    var marketTargetCny = 0;
-    var marketRoom = 0;
-    var basisLabel = marketLabelName(market) + '资金量';
-    if (mode === 'plan') {
-      marketTargetCny = totalCny * marketPct / 100;
-      marketRoom = marketTargetCny - marketBaseCny;
-      basisLabel = marketLabelName(market) + '资金量';
-    } else {
-      marketTargetCny = marketCashCny;
-      basisLabel = marketLabelName(market) + '资金量';
+    // 已有数量：已持仓 → 直接复用现有持仓数量
+    var qty = wlbSyncQtyInput(rule);
+
+    function native(v) { return sym + ' ' + fmtMoney(v); }
+    function nativeCny(v) {
+      if (isCny || !fx) return native(v);
+      return native(v) + '<span class="bc-cny">≈ ¥ ' + fmtMoney(v * fx) + '</span>';
+    }
+    function line(label, valueHtml, cls) {
+      return '<div class="bc-line' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b>' + valueHtml + '</b></div>';
     }
 
-    var marketLabel = marketLabelName(market);
+    // ---- 测算：全部在标的币种下完成 ----
+    var targetCny = marketBaseCny * stockPct / 100;        // 个股目标市值（人民币）
+    var targetNative = fx ? targetCny / fx : targetCny;    // 折算为标的币种
+    var existingNative = price * qty;
+    var buyNative = Math.max(0, targetNative - existingNative);
+    var buyQty = wlbRoundToLot(buyNative / price, rule);   // 按交易单位取整
+    var actualNative = buyQty * price;
+
+    // 约束上限（原生币种）：规划型=补仓空间，现金型=可用现金
+    var roomCny = mode === 'plan'
+      ? totalCny * marketPct / 100 - marketBaseCny
+      : marketCashCny;
+    var limitNative = fx ? roomCny / fx : roomCny;
+
+    // ---- 展示 ----
     var lines = [];
-    lines.push('<div class="bc-line"><span>账户总资产</span><b>¥ ' + totalCny.toLocaleString() + '</b></div>');
-    lines.push('<div class="bc-line"><span>' + basisLabel + '（持仓+现金）</span><b>¥ ' + marketBaseCny.toLocaleString() + '</b></div>');
+    lines.push(line('账户总资产', wlbMoney(totalCny)));
+    lines.push(line(rule.label + '资金量（持仓+现金）', wlbMoney(marketBaseCny)));
     if (mode === 'plan') {
-      lines.push('<div class="bc-line"><span>' + marketLabel + '目标市值（' + marketPct + '%）</span><b>¥ ' + marketTargetCny.toLocaleString() + '</b></div>');
-      lines.push('<div class="bc-line' + (marketRoom < 0 ? ' bc-warn' : '') + '"><span>' + marketLabel + '补仓空间</span><b>¥ ' + marketRoom.toLocaleString() + '</b></div>');
+      lines.push(line(rule.label + '目标市值（' + marketPct + '%）', wlbMoney(totalCny * marketPct / 100)));
+      lines.push(line(rule.label + '补仓空间', nativeCny(limitNative), roomCny < 0 ? 'bc-warn' : ''));
     } else {
-      lines.push('<div class="bc-line"><span>' + marketLabel + '可用现金</span><b>¥ ' + marketCashCny.toLocaleString() + '</b></div>');
+      lines.push(line(rule.label + '可用现金（' + rule.currency + '）', nativeCny(limitNative)));
     }
-    lines.push('<div class="bc-line"><span>个股目标市值（建仓后占' + marketLabel + '资金量' + stockPct + '%）</span><b>¥ ' + stockTargetCny.toLocaleString() + '</b></div>');
-    lines.push('<div class="bc-line"><span>已有市值（现价×' + qty + '股）</span><b>¥ ' + existingCny.toLocaleString() + '</b></div>');
-    lines.push('<div class="bc-line"><span>建议买入金额</span><b>¥ ' + buyCny.toLocaleString() + '</b></div>');
-    var qtyWarn = (mode === 'plan' && marketRoom > 0 && buyCny > marketRoom) ? ' bc-warn' : '';
-    lines.push('<div class="bc-line' + qtyWarn + '"><span>建议买入数量（整数股）</span><b>' + buyQty + ' 股</b></div>');
-    lines.push('<div class="bc-line"><span>实际花费</span><b>¥ ' + actualCny.toLocaleString() + '</b></div>');
+    lines.push(line('个股目标市值（建仓后占' + rule.label + '资金量' + stockPct + '%）', nativeCny(targetNative)));
+    lines.push(line('已有持仓（' + qty + ' 股' + (_wlbQtyAuto ? '，已复用' : '') + '）', nativeCny(existingNative)));
+    lines.push(line('建议买入金额', nativeCny(buyNative)));
+    lines.push(line('建议买入数量（整手）',
+      buyQty + ' 股' + (rule.lot > 1 ? '（每手 ' + rule.lot + ' 股）' : ''),
+      (buyNative > limitNative && limitNative >= 0) ? 'bc-warn' : ''));
+    lines.push(line('实际花费', nativeCny(actualNative)));
 
+    // 交易规则说明（与券商加仓口径一致）
+    lines.push('<div class="bc-rule"><span>交易规则</span><b>' + rule.label + ' · ' +
+      (rule.lot_note || '') + (rule.tick_note ? ' · 最小变动 ' + rule.tick_note : '') + '</b></div>');
+
+    // ---- 约束校验 ----
+    var capHtml = '上限 ' + native(limitNative) +
+      (isCny ? '' : '（≈ ¥ ' + fmtMoney(roomCny) + '）') +
+      '，按整手最多 ' + wlbRoundToLot(limitNative / price, rule) + ' 股';
     if (mode === 'plan') {
-      if (marketRoom < 0) {
-        lines.push('<div class="bc-note bc-warn">⚠️ ' + marketLabel + '已有资产已超过目标仓位，建议减仓后再建仓</div>');
-      } else if (buyCny > marketRoom) {
-        lines.push('<div class="bc-note bc-warn">⚠️ 建议买入金额超过' + marketLabel + '补仓空间，最多可买 ¥ ' + marketRoom.toLocaleString() + '（' + Math.floor(marketRoom / price) + ' 股）</div>');
+      if (roomCny < 0) {
+        lines.push('<div class="bc-note bc-warn">⚠️ ' + rule.label + '已有资产已超过目标仓位，建议减仓后再建仓</div>');
+      } else if (buyNative > limitNative) {
+        lines.push('<div class="bc-note bc-warn">⚠️ 建议买入金额超过' + rule.label + '补仓空间，' + capHtml + '</div>');
       }
-    } else if (buyCny > marketCashCny) {
-      lines.push('<div class="bc-note bc-warn">⚠️ 建议买入金额超过' + marketLabel + '可用现金，最多可买 ¥ ' + marketCashCny.toLocaleString() + '（' + Math.floor(marketCashCny / price) + ' 股）</div>');
+    } else if (buyNative > limitNative) {
+      lines.push('<div class="bc-note bc-warn">⚠️ 建议买入金额超过' + rule.label + '可用现金，' + capHtml + '</div>');
     }
+
+    // 标的市场与所选目标市场不一致时的提醒
+    var ruleGroup = rule.market === 'A' ? 'A' : 'HK_US';
+    if (ruleGroup !== group) {
+      lines.push('<div class="bc-note bc-warn">⚠️ 该标的属于「' + rule.label +
+        '」，与所选目标市场不一致，建议切换「目标市场」后测算</div>');
+    }
+
     resultEl.innerHTML = lines.join('');
   });
-}
-
-function marketLabelName(market) {
-  return market === 'A' ? 'A股' : '港美股';
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -1418,7 +1654,7 @@ function renderHoldingsTable(tbodyId, holdingsList, colSpan) {
         '<td>' + escHtml(h.stock_code) + '</td>' +
         '<td>' + escHtml(h.stock_name || '-') + '</td>' +
         '<td>' + renderCategorySelect(h.holding_id, h.category) + '</td>' +
-        '<td class="num">¥ ' + ((h.market_value_cny || 0).toLocaleString()) + '</td>' +
+        '<td class="num">¥ ' + fmtMoney(h.market_value_cny || 0) + '</td>' +
         '<td class="num ' + prClass + '">' + prText + '</td>' +
         '<td class="num">' + (h.percentage || 0).toFixed(1) + '%</td>' +
         '</tr>';
@@ -1430,7 +1666,7 @@ function renderHoldingsTable(tbodyId, holdingsList, colSpan) {
         '<td>' + escHtml(h.stock_code) + '</td>' +
         '<td>' + escHtml(h.stock_name || '-') + '</td>' +
         '<td>' + renderCategorySelect(h.holding_id, h.category) + '</td>' +
-        '<td class="num">¥ ' + ((h.market_value_cny || 0).toLocaleString()) + '</td>' +
+        '<td class="num">¥ ' + fmtMoney(h.market_value_cny || 0) + '</td>' +
         '<td class="num ' + prClass + '">' + prText + '</td>' +
         '<td class="num">' + (h.percentage || 0).toFixed(1) + '%</td>' +
         '</tr>';
@@ -1458,7 +1694,7 @@ function renderCashTable(cashList) {
       '<td>' + escHtml(c.currency || c.name) + '</td>' +
       '<td>' + escHtml(c.category || '现金类') + '</td>' +
       '<td contenteditable="true" data-field="cash_amount" data-currency="' + escHtml(c.currency) + '" class="num">' + (c.amount || 0) + '</td>' +
-      '<td class="num">¥ ' + ((c.market_value_cny || 0).toLocaleString()) + '</td>' +
+      '<td class="num">¥ ' + fmtMoney(c.market_value_cny || 0) + '</td>' +
       '<td class="num">' + (c.percentage || 0).toFixed(1) + '%</td>' +
       '<td><button class="action-btn delete" onclick="deleteCash(\'' + c.currency + '\')">删除</button></td>' +
       '</tr>';
@@ -1568,8 +1804,8 @@ async function watchlistPreview() {
       var d = res.data;
       if (preview) {
         preview.textContent = d.name
-          ? d.name + ' ' + d.history_date + ' 收盘 ' + d.history_price.toFixed(2) + '（当前 ' + d.price.toFixed(2) + '）'
-          : '历史价：' + d.history_date + ' 收盘 ' + d.history_price.toFixed(2);
+          ? d.name + ' ' + d.history_date + ' 收盘 ' + fmtNum(d.history_price) + '（当前 ' + fmtNum(d.price) + '）'
+          : '历史价：' + d.history_date + ' 收盘 ' + fmtNum(d.history_price);
         preview.className = 'preview-hint';
       }
       if (priceField) priceField.value = d.history_price;
@@ -1581,6 +1817,55 @@ async function watchlistPreview() {
     if (preview) { preview.textContent = '获取历史价格失败'; preview.className = 'preview-hint preview-error'; }
     if (priceField) priceField.value = '';
   }
+}
+
+// 关注列表评级：从高到低的唯一顺序（与后端 database.RATING_ORDER 保持一致）
+var WL_RATING_ORDER = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C'];
+
+// 评级 -> 名次（越小越高）；空值/未知评级排在最后
+function wlRatingRank(rating) {
+  var i = WL_RATING_ORDER.indexOf(rating);
+  return i < 0 ? WL_RATING_ORDER.length : i;
+}
+
+// 评级 -> 色阶 class（rb-a-plus / rb-a-minus ...），未知评级为 rb-none
+function wlRatingClass(rating) {
+  if (WL_RATING_ORDER.indexOf(rating) < 0) return 'rb-none';
+  var t = String(rating).toLowerCase();
+  if (t.indexOf('+') >= 0) return 'rb-' + t.replace('+', '-plus');
+  if (t.indexOf('-') >= 0) return 'rb-' + t.replace('-', '-minus');
+  return 'rb-' + t;
+}
+
+// 按评级从高到低排序；同评级保持原有顺序（前端兜底：后端未更新时也能正确展示）
+function wlSortByRating(list) {
+  return list.map(function(w, i) { return { w: w, i: i }; }).sort(function(a, b) {
+    var d = wlRatingRank(a.w.rating) - wlRatingRank(b.w.rating);
+    return d !== 0 ? d : a.i - b.i;
+  }).map(function(o) { return o.w; });
+}
+
+// 表格上方「评级降序」汇总条：直观展示排序后的整体顺序与各级数量
+function wlRenderOrderBar(sorted) {
+  var bar = document.getElementById('watchlistOrderBar');
+  if (!bar) return;
+  if (!sorted.length) { bar.innerHTML = ''; bar.classList.add('hidden'); return; }
+  bar.classList.remove('hidden');
+  var counts = {};
+  var unrated = 0;
+  sorted.forEach(function(w) {
+    if (w.rating && WL_RATING_ORDER.indexOf(w.rating) >= 0) {
+      counts[w.rating] = (counts[w.rating] || 0) + 1;
+    } else { unrated += 1; }
+  });
+  var items = WL_RATING_ORDER.filter(function(r) { return counts[r]; }).map(function(r) {
+    return '<span class="wob-item ' + wlRatingClass(r) + '">' + escHtml(r) + ' × ' + counts[r] + '</span>';
+  });
+  if (unrated) {
+    items.push('<span class="wob-item rb-none">未评级 × ' + unrated + '</span>');
+  }
+  bar.innerHTML = '<span class="wob-label">评级降序</span>' + items.join('') +
+    '<span class="wob-total">共 ' + sorted.length + ' 只</span>';
 }
 
 async function loadWatchlist() {
@@ -1595,28 +1880,39 @@ function renderWatchlist() {
   if (!tbody) return;
   if (!watchlist.length) {
     tbody.innerHTML = '<tr><td colspan="12" class="empty">暂无关注股票</td></tr>';
+    wlRenderOrderBar([]);
     return;
   }
-  tbody.innerHTML = watchlist.map(function(w, idx) {
+  // 按评级从高到低排序后再渲染；idx 即名次
+  var sorted = wlSortByRating(watchlist);
+  wlRenderOrderBar(sorted);
+  var prevRank = null;
+  tbody.innerHTML = sorted.map(function(w, idx) {
     var changePct = w.change_pct || 0;
     var changeClass = changePct >= 0 ? 'profit-positive' : 'profit-negative';
     var changeSign = changePct >= 0 ? '+' : '';
     var marketLabel = { A: 'A股', HK: '港股', US: '美股' }[w.market] || 'A股';
     var currencySymbol = { A: '¥', HK: 'HK$', US: 'US$' }[w.market] || '¥';
     var divYield = (w.dividend_yield !== null && w.dividend_yield !== undefined) ? w.dividend_yield.toFixed(2) + '%' : '-';
-    return '<tr>' +
-      '<td class="num row-index">' + (idx + 1) + '</td>' +
+    var rank = wlRatingRank(w.rating);
+    var groupCls = (idx > 0 && rank !== prevRank) ? ' class="rating-group-start"' : '';
+    prevRank = rank;
+    return '<tr' + groupCls + '>' +
+      '<td class="num row-index" title="按评级从高到低排序后的名次">' + (idx + 1) + '</td>' +
       '<td>' + escHtml(w.stock_code) + '</td>' +
       '<td>' + escHtml(w.stock_name || '-') + '</td>' +
       '<td><span class="market-badge market-' + w.market + '">' + marketLabel + '</span></td>' +
       '<td data-id="' + w.id + '" data-field="watched_at" class="date-cell" title="点击修改关注日期">' + escHtml(w.watched_at || '-') + '</td>' +
-      '<td class="num">' + currencySymbol + ((w.watched_price || 0).toFixed(2)) + '</td>' +
-      '<td class="num">' + currencySymbol + ((w.current_price || 0).toFixed(2)) + '</td>' +
+      '<td class="num">' + currencySymbol + (fmtNum(w.watched_price || 0)) + '</td>' +
+      '<td class="num">' + currencySymbol + (fmtNum(w.current_price || 0)) + '</td>' +
       '<td class="num ' + changeClass + '">' + changeSign + changePct.toFixed(2) + '%</td>' +
       '<td class="num div-yield">' + divYield + '</td>' +
       '<td contenteditable="true" data-field="note" data-id="' + w.id + '">' + escHtml(w.note || '') + '</td>' +
-      '<td><select class="rating-select" data-id="' + w.id + '" data-field="rating">' +
-        ['A+','A','A-','B+','B','B-','C'].map(function(r) {
+      '<td class="rating-cell"><select class="rating-select ' + wlRatingClass(w.rating) +
+        '" data-id="' + w.id + '" data-field="rating" title="评级：A+ 最高 → C 最低，点击修改（改动后自动重排）">' +
+        // 空/未知评级必须有占位项，否则浏览器会默认选中第一个选项（A+），造成显示与排序矛盾
+        (WL_RATING_ORDER.indexOf(w.rating) < 0 ? '<option value="" selected disabled>未评级</option>' : '') +
+        WL_RATING_ORDER.map(function(r) {
           return '<option value="' + r + '"' + (w.rating === r ? ' selected' : '') + '>' + r + '</option>';
         }).join('') +
       '</select></td>' +
@@ -1658,8 +1954,13 @@ function bindWatchlistRating() {
       var rating = this.value;
       try {
         var res = await window.api.updateWatchlist(id, { rating: rating });
-        if (res.success) showToast('评级已更新', 'success');
-        else showToast(res.msg || '更新失败', 'error');
+        if (res.success) {
+          showToast('评级已更新，列表已按评级重排', 'success');
+          await loadWatchlist();   // 重排：改评级后立即反映到整体顺序
+        } else {
+          showToast(res.msg || '更新失败', 'error');
+          loadWatchlist();
+        }
       } catch (e) { showToast('更新失败', 'error'); }
     });
   });
@@ -1745,7 +2046,7 @@ async function addWatchlist() {
       var priceField = document.getElementById('wlWatchedPrice');
       if (priceField) priceField.value = '';
       var msg = '已添加关注';
-      if (res.watched_price) msg += '（关注价 ¥' + res.watched_price + '）';
+      if (res.watched_price) msg += '（关注价 ¥' + fmtNum(res.watched_price) + '）';
       showToast(msg, 'success');
       loadWatchlist();
     } else {

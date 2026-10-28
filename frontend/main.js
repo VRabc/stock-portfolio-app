@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, Notification } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 
@@ -31,6 +31,32 @@ function startPythonBackend() {
 
   console.log('Python 后端已启动，端口 5800');
 }
+
+// 标的跟踪 P0 预警的系统通知（设计方案 4.2：P0 走应用内横幅 + 系统通知）
+// 通知由渲染进程触发，主进程只负责弹窗与"点击回到对应标的"的回传。
+ipcMain.handle('notify', (event, payload) => {
+  try {
+    const p = payload || {};
+    if (!Notification.isSupported()) return { ok: false, reason: 'unsupported' };
+    const n = new Notification({
+      title: String(p.title || '持仓管家'),
+      body: String(p.body || ''),
+      silent: !!p.silent
+    });
+    n.on('click', () => {
+      if (!mainWindow) return;
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+      if (p.code) mainWindow.webContents.send('notify-click', { code: p.code });
+    });
+    n.show();
+    return { ok: true };
+  } catch (e) {
+    console.error('[notify]', e.message);
+    return { ok: false, reason: e.message };
+  }
+});
 
 function createWindow() {
   mainWindow = new BrowserWindow({

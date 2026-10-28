@@ -6,7 +6,20 @@ import sqlite3
 import os
 from datetime import datetime
 
+from precision import r_price, r_money, r_pct
+
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "portfolio.db")
+
+# 关注列表评级：从高到低的唯一顺序来源（前端 WL_RATING_ORDER 与此保持一致）
+RATING_ORDER = ["A+", "A", "A-", "B+", "B", "B-", "C"]
+
+
+def rating_rank(rating):
+    """评级 -> 数值名次（越小评级越高）。空值/未知评级排在最后。"""
+    try:
+        return RATING_ORDER.index(rating)
+    except ValueError:
+        return len(RATING_ORDER)
 
 
 def get_conn():
@@ -85,6 +98,17 @@ def init_db():
     _migrate_column(c, "watchlist", "dividend_yield", "REAL")
 
     conn.commit()
+
+    # ---------- 标的跟踪模块的表 ----------
+    # 独立模块，建表失败不影响核心账本功能（延迟导入避免循环依赖）
+    try:
+        import track_store
+        track_store.init_track_tables(c)
+        conn.commit()
+        track_store.ensure_default_rules()
+    except Exception as e:
+        print(f"[track] 跟踪模块初始化失败: {e}")
+
     conn.close()
 
 
@@ -149,6 +173,9 @@ def delete_account(account_id):
 def add_holding(account_id, stock_code, stock_name, quantity, cost_price, current_price=None):
     conn = get_conn()
     c = conn.cursor()
+    # 价格统一按 3 位小数落库
+    cost_price = r_price(cost_price)
+    current_price = r_price(current_price)
     c.execute("""
         INSERT INTO holdings (account_id, stock_code, stock_name, quantity, cost_price, current_price)
         VALUES (?, ?, ?, ?, ?, ?)
@@ -178,11 +205,11 @@ def update_holding(holding_id, account_id=None, stock_code=None, stock_name=None
         values.append(quantity)
     if cost_price is not None:
         fields.append("cost_price = ?")
-        values.append(cost_price)
+        values.append(r_price(cost_price))
     if current_price is not None:
         fields.append("current_price = ?")
         fields.append("last_update = ?")
-        values.append(current_price)
+        values.append(r_price(current_price))
         values.append(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     if category is not None:
         fields.append("category = ?")
@@ -281,10 +308,10 @@ def get_total_asset(account_id=None):
     conn.close()
 
     return {
-        "total_asset": round(total_asset, 2),
-        "total_cost": round(total_cost, 2),
-        "total_profit": round(total_profit, 2),
-        "profit_rate": round(profit_rate, 2)
+        "total_asset": r_money(total_asset),
+        "total_cost": r_money(total_cost),
+        "total_profit": r_money(total_profit),
+        "profit_rate": r_pct(profit_rate)
     }
 
 
@@ -336,6 +363,7 @@ def get_cash(account_id):
 def upsert_cash(account_id, currency, amount):
     conn = get_conn()
     c = conn.cursor()
+    amount = r_money(amount)
     c.execute("""
         INSERT INTO cash (account_id, currency, amount)
         VALUES (?, ?, ?)
@@ -360,15 +388,25 @@ def delete_cash(account_id, currency):
 def get_watchlist():
     conn = get_conn()
     c = conn.cursor()
-    c.execute("SELECT * FROM watchlist ORDER BY id")
+    # 按评级从高到低排序；同评级保持原添加顺序（id 升序），排序稳定可预期。
+    # 未知/空评级排在所有已知评级之后（不受 RATING_ORDER 增删影响）。
+    whens = " ".join("WHEN ? THEN %d" % i for i in range(len(RATING_ORDER)))
+    order_sql = "CASE rating %s ELSE %d END, id" % (whens, len(RATING_ORDER))
+    c.execute("SELECT * FROM watchlist ORDER BY " + order_sql, tuple(RATING_ORDER))
     rows = c.fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["rating_rank"] = rating_rank(item.get("rating"))
+        items.append(item)
+    return items
 
 
 def add_watchlist(stock_code, stock_name="", watched_at="", watched_price=None, note="", rating="A"):
     conn = get_conn()
     c = conn.cursor()
+    watched_price = r_price(watched_price)
     c.execute("""
         INSERT INTO watchlist (stock_code, stock_name, watched_at, watched_price, note, rating)
         VALUES (?, ?, ?, ?, ?, ?)
@@ -387,7 +425,15 @@ def update_watchlist(wl_id, **kwargs):
     for k in ["stock_code", "stock_name", "watched_at", "watched_price", "current_price", "dividend_yield", "note", "rating"]:
         if k in kwargs and kwargs[k] is not None:
             fields.append(k + " = ?")
-            values.append(kwargs[k])
+            value = kwargs[k]
+            if k in ("watched_price", "current_price"):
+                value = r_price(value)
+            elif k == "dividend_yield":
+                value = r_pct(value)
+            elif k == "rating" and value not in RATING_ORDER:
+                conn.close()
+                return {"success": False, "msg": "无效评级：%s" % value}
+            values.append(value)
     if not fields:
         conn.close()
         return {"success": False, "msg": "无更新字段"}

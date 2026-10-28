@@ -872,6 +872,73 @@ th.sort-hint::after {
   border-color: #1890ff;
 }
 
+/* ---------- 关注列表：评级色阶（A+ 最高 → C 最低） ----------
+   色阶只定义 CSS 变量，由 .rating-select / .wob-item 统一消费，避免重复声明 */
+.rb-a-plus  { --rb-bg: #e6f4ff; --rb-bd: #91caff; --rb-fg: #0958d9; }
+.rb-a       { --rb-bg: #e6f4ff; --rb-bd: #bae0ff; --rb-fg: #1677ff; }
+.rb-a-minus { --rb-bg: #e6fffb; --rb-bd: #87e8de; --rb-fg: #08979c; }
+.rb-b-plus  { --rb-bg: #fff7e6; --rb-bd: #ffd591; --rb-fg: #d46b08; }
+.rb-b       { --rb-bg: #fff7e6; --rb-bd: #ffe7ba; --rb-fg: #fa8c16; }
+.rb-b-minus { --rb-bg: #fefce8; --rb-bd: #fde68a; --rb-fg: #a16207; }
+.rb-c       { --rb-bg: #fff1f0; --rb-bd: #ffccc7; --rb-fg: #cf1322; }
+.rb-none    { --rb-bg: #fafafa; --rb-bd: #d9d9d9; --rb-fg: #8c8c8c; }
+
+.rating-select[class*="rb-"] {
+  background: var(--rb-bg);
+  border-color: var(--rb-bd);
+  color: var(--rb-fg);
+  font-weight: 600;
+}
+
+/* 评列表头：降序标识 */
+.rating-th .sort-desc {
+  color: #1677ff;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+/* 名次列（排序后的序号） */
+.col-rank,
+.holdings-table td.row-index {
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 同评级分组：组间加分隔线，直观体现整体顺序 */
+.holdings-table tbody tr.rating-group-start td {
+  border-top: 2px solid #e5e7eb;
+}
+
+/* 表格上方「评级降序」汇总条 */
+.watchlist-order-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 24px 4px;
+  font-size: 12px;
+  color: #666;
+}
+
+.wob-label {
+  color: #999;
+}
+
+.wob-total {
+  color: #999;
+  margin-left: 2px;
+}
+
+.wob-item {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--rb-bd);
+  border-radius: 9px;
+  background: var(--rb-bg);
+  color: var(--rb-fg);
+  font-weight: 600;
+}
+
 /* 持仓类别下拉 */
 .category-select {
   padding: 2px 6px;
@@ -989,6 +1056,64 @@ th.sort-hint::after {
   color: #999;
   font-size: 13px;
   padding: 8px 0;
+}
+
+/* 建仓测算 - 复用持仓徽标 / 辅助说明 / 原生币种后缀 */
+.bc-badge {
+  display: inline-block;
+  font-size: 10px;
+  line-height: 14px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #e6f4ff;
+  color: #1677ff;
+  border: 1px solid #bae0ff;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.bc-badge.hidden {
+  display: none;
+}
+
+.bc-sub {
+  font-size: 10px;
+  color: #999;
+  white-space: normal;
+  line-height: 1.4;
+  min-height: 12px;
+}
+
+/* 建仓测算 - 内联操作链接（不用 javascript:void(0)，Electron 下更稳） */
+.bc-link {
+  color: #1677ff;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.bc-link:hover {
+  color: #0958d9;
+}
+
+.bc-rule {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  padding: 3px 0;
+  color: #8c8c8c;
+}
+
+.bc-rule b {
+  font-weight: 500;
+  color: #595959;
+}
+
+.bc-cny {
+  font-size: 12px;
+  color: #999;
+  font-weight: 400;
+  margin-left: 6px;
 }
 
 /* 股票搜索候选下拉 */
@@ -1325,4 +1450,1087 @@ th.sort-hint::after {
   margin-left: auto;
   color: #1890ff;
   font-weight: 600;
+}
+
+/* ==================== 标的跟踪模块 ==================== */
+/* 态势色阶：好=涨色(红) / 弱=跌色(绿)，与全站涨跌口径一致 */
+:root {
+  --st-hi: #f5222d;
+  --st-mid: #fa8c16;
+  --st-lo: #52c41a;
+  --st-gray: #8c8c8c;
+  --tk-line: #e8e8e8;
+  --tk-muted: #8c8c8c;
+}
+
+.tk-sub {
+  font-size: 12px;
+  color: var(--tk-muted);
+  font-weight: 400;
+  margin-left: 8px;
+}
+
+.tk-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-sm {
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+}
+
+/* Tab 徽标 */
+.tk-tab-badge {
+  display: inline-block;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0 4px;
+  margin-left: 4px;
+  border-radius: 8px;
+  background: var(--st-hi);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  vertical-align: 1px;
+}
+
+.tk-badge {
+  display: inline-block;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--st-hi);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* 态势总览 */
+.tk-overview {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  padding: 16px 24px 8px;
+}
+
+.tk-card .summary-value {
+  font-size: 22px;
+}
+
+.tk-card .summary-label {
+  margin-bottom: 6px;
+}
+
+.tk-card-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--tk-muted);
+}
+
+/* 工具栏 */
+.tk-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 24px 12px;
+  flex-wrap: wrap;
+}
+
+.tk-filters {
+  display: flex;
+  gap: 6px;
+}
+
+.tk-chip {
+  padding: 3px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #666;
+  background: #fff;
+  border: 1px solid var(--tk-line);
+  cursor: pointer;
+  user-select: none;
+  transition: all .15s;
+}
+
+.tk-chip:hover {
+  color: #1890ff;
+  border-color: #91caff;
+}
+
+.tk-chip.active {
+  background: #e6f7ff;
+  border-color: #91caff;
+  color: #1890ff;
+  font-weight: 500;
+}
+
+.tk-chip-sm {
+  font-size: 12px;
+  padding: 2px 10px;
+}
+
+.tk-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tk-search {
+  width: 200px;
+  padding: 5px 10px;
+  border: 1px solid var(--tk-line);
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+}
+
+.tk-search:focus {
+  border-color: #91caff;
+}
+
+.tk-tip {
+  font-size: 12px;
+  color: var(--tk-muted);
+}
+
+/* 表格 */
+.tk-table-wrap {
+  padding: 0 24px 24px;
+}
+
+.tk-table th,
+.tk-table td {
+  padding: 8px 8px;
+  white-space: nowrap;
+}
+
+.tk-table .tk-th-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.tk-table .tk-th-sortable:hover {
+  color: #1890ff;
+}
+
+.tk-sort-mark {
+  color: #1890ff;
+  font-size: 11px;
+}
+
+.tk-col-name {
+  min-width: 148px;
+}
+
+.tk-name {
+  font-weight: 500;
+  color: #1a1a1a;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tk-code {
+  font-size: 12px;
+  color: var(--tk-muted);
+  margin-top: 2px;
+}
+
+.tk-row-alert {
+  display: inline-block;
+  min-width: 15px;
+  height: 15px;
+  line-height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--st-hi);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.tk-dq {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  line-height: 13px;
+  text-align: center;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  background: #fff7e6;
+  color: #d46b08;
+  border: 1px solid #ffd591;
+  cursor: help;
+}
+
+.tk-dq-none {
+  background: #fff1f0;
+  color: #cf1322;
+  border-color: #ffccc7;
+}
+
+.tk-score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.tk-score.tk-s-hi { color: var(--st-hi); }
+.tk-score.tk-s-mid { color: var(--st-mid); }
+.tk-score.tk-s-lo { color: var(--st-lo); }
+.tk-score.tk-s-na { color: #bfbfbf; font-weight: 400; }
+
+.tk-src {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.tk-src-holding { background: #e6f7ff; color: #0958d9; }
+.tk-src-watch { background: #fff7e6; color: #d46b08; }
+.tk-src-manual { background: #f6ffed; color: #389e0d; }
+
+.tk-horizon {
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--tk-muted);
+}
+
+.tk-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tk-pill.tk-tone-red { background: #fff1f0; color: #cf1322; border: 1px solid #ffccc7; }
+.tk-pill.tk-tone-green { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.tk-pill.tk-tone-amber { background: #fff7e6; color: #d46b08; border: 1px solid #ffd591; }
+.tk-pill.tk-tone-gray { background: #f5f5f5; color: #595959; border: 1px solid #e0e0e0; }
+.tk-pill.tk-tone-none { background: #fafafa; color: #bfbfbf; border: 1px solid #eee; }
+
+/* 四维诊断灯 */
+.tk-dims {
+  display: flex;
+  gap: 4px;
+}
+
+.tk-dim {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 15px;
+  border: 1px solid var(--tk-line);
+  background: #fafafa;
+  color: var(--tk-muted);
+  cursor: help;
+}
+
+.tk-dim i { font-style: normal; opacity: .8; }
+.tk-dim b { font-weight: 600; }
+
+.tk-dim.tk-s-hi { background: #fff1f0; border-color: #ffccc7; color: #cf1322; }
+.tk-dim.tk-s-mid { background: #fff7e6; border-color: #ffd591; color: #d46b08; }
+.tk-dim.tk-s-lo { background: #f6ffed; border-color: #b7eb8f; color: #389e0d; }
+.tk-dim.tk-s-na { background: #fafafa; border-color: #eee; color: #bfbfbf; }
+
+.tk-col-ops {
+  white-space: nowrap;
+}
+
+.tk-op {
+  margin-right: 8px;
+  cursor: pointer;
+}
+
+.tk-op:last-child {
+  margin-right: 0;
+}
+
+.tk-op-danger {
+  color: #cf1322 !important;
+}
+
+/* ==================== 详情抽屉 ==================== */
+.tk-drawer-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, .28);
+  z-index: 300;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.tk-drawer {
+  width: 900px;
+  max-width: 94vw;
+  height: 100%;
+  background: #f5f7fa;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -4px 0 20px rgba(0, 0, 0, .12);
+  animation: tkSlideIn .2s ease;
+}
+
+@keyframes tkSlideIn {
+  from { transform: translateX(28px); opacity: .5; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.tk-drawer-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  background: #fff;
+  border-bottom: 1px solid var(--tk-line);
+}
+
+.tk-drawer-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.tk-drawer-sub {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--tk-muted);
+}
+
+.tk-drawer-close {
+  cursor: pointer;
+  font-size: 16px;
+  color: var(--tk-muted);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.tk-drawer-close:hover {
+  background: #f5f5f5;
+  color: #333;
+}
+
+.tk-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 32px;
+}
+
+.tk-loading,
+.tk-empty-line {
+  padding: 14px 0;
+  color: var(--tk-muted);
+  font-size: 13px;
+}
+
+.tk-detail-top {
+  display: flex;
+  gap: 16px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+}
+
+.tk-detail-score {
+  flex-shrink: 0;
+  width: 104px;
+  height: 104px;
+  border-radius: 8px;
+  background: #fafafa;
+  border: 1px solid var(--tk-line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.tk-detail-score b {
+  font-size: 30px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-detail-score span {
+  font-size: 12px;
+  color: var(--tk-muted);
+  margin-top: 4px;
+}
+
+.tk-detail-score.tk-s-hi { background: #fff1f0; border-color: #ffccc7; color: #cf1322; }
+.tk-detail-score.tk-s-mid { background: #fff7e6; border-color: #ffd591; color: #d46b08; }
+.tk-detail-score.tk-s-lo { background: #f6ffed; border-color: #b7eb8f; color: #389e0d; }
+.tk-detail-score.tk-s-na { color: #bfbfbf; }
+
+.tk-detail-sum {
+  flex: 1;
+  min-width: 0;
+}
+
+.tk-detail-delta {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tk-detail-sub {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--tk-muted);
+  line-height: 1.6;
+}
+
+.tk-detail-thesis {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #f6f8fa;
+  border-left: 3px solid #91caff;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #333;
+  line-height: 1.6;
+}
+
+.tk-section {
+  margin-top: 14px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+}
+
+.tk-section h5 {
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 10px;
+}
+
+.tk-kv {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 16px;
+}
+
+.tk-kv > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  border-bottom: 1px dashed #f0f0f0;
+  padding-bottom: 4px;
+}
+
+.tk-kv span {
+  color: var(--tk-muted);
+}
+
+.tk-mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tk-mini-table th,
+.tk-mini-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.tk-mini-table th {
+  color: var(--tk-muted);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.tk-mini-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-note-cell {
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+.tk-kv-table td.tk-metric-k {
+  color: var(--tk-muted);
+  width: 40%;
+}
+
+.tk-kv-table td.tk-metric-v {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.tk-trends {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.tk-trend {
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.tk-trend-label {
+  display: block;
+  font-size: 12px;
+  color: var(--tk-muted);
+  margin-bottom: 4px;
+}
+
+.tk-spark {
+  width: 100%;
+  height: 60px;
+  display: block;
+}
+
+.tk-spark-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--tk-muted);
+  margin-top: 2px;
+}
+
+.tk-spark-empty {
+  font-size: 12px;
+  color: var(--tk-muted);
+  padding: 18px 0;
+  text-align: center;
+}
+
+/* ==================== 预警中心 ==================== */
+.tk-modal-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.tk-flex-spacer {
+  flex: 1;
+}
+
+.tk-alerts-body {
+  max-height: 62vh;
+  overflow-y: auto;
+}
+
+.tk-alert-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tk-alert-item {
+  border: 1px solid #f0f0f0;
+  border-left: 3px solid #d9d9d9;
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: #fff;
+}
+
+.tk-alert-item + .tk-alert-item {
+  margin-top: 10px;
+}
+
+.tk-alert-item.tk-lv-border-p0 { border-left-color: #cf1322; }
+.tk-alert-item.tk-lv-border-p1 { border-left-color: #fa8c16; }
+.tk-alert-item.tk-lv-border-p2 { border-left-color: #8c8c8c; }
+
+.tk-alert-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tk-lv {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.tk-lv-p0 { background: #cf1322; }
+.tk-lv-p1 { background: #fa8c16; }
+.tk-lv-p2 { background: #8c8c8c; }
+
+.tk-alert-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #1a1a1a;
+}
+
+.tk-time {
+  font-size: 12px;
+  color: var(--tk-muted);
+  margin-left: auto;
+}
+
+.tk-alert-status {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f5f5f5;
+  color: #666;
+}
+
+.tk-alert-status.tk-st-new {
+  background: #fff1f0;
+  color: #cf1322;
+}
+
+.tk-alert-detail {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #595959;
+}
+
+.tk-alert-attr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tk-attr-chip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #f6f8fa;
+  color: #595959;
+  border: 1px solid #f0f0f0;
+}
+
+.tk-attr-capital { background: #e6f7ff; color: #0958d9; border-color: #bae0ff; }
+.tk-attr-technical { background: #f9f0ff; color: #531dab; border-color: #efdbff; }
+.tk-attr-situation { background: #f6ffed; color: #389e0d; border-color: #d9f7be; }
+
+.tk-alert-actions {
+  margin-top: 8px;
+  display: flex;
+  gap: 12px;
+}
+
+/* ==================== 规则设置 ==================== */
+.tk-rule-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  background: #f6f8fa;
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+
+.tk-rule-add select,
+.tk-rule-add input {
+  padding: 4px 8px;
+  border: 1px solid var(--tk-line);
+  border-radius: 4px;
+  font-size: 13px;
+  outline: none;
+}
+
+.tk-rule-add input[type="number"] {
+  width: 78px;
+}
+
+.tk-rule-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tk-rp-unit {
+  font-size: 12px;
+  color: var(--tk-muted);
+}
+
+.tk-rules-list {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.tk-rule-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.tk-rule-item + .tk-rule-item {
+  margin-top: 8px;
+}
+
+.tk-rule-item-off {
+  opacity: .55;
+  background: #fafafa;
+}
+
+.tk-rule-name {
+  font-weight: 500;
+}
+
+.tk-rule-params {
+  font-size: 12px;
+  color: #595959;
+  background: #f6f8fa;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tk-rule-scope {
+  font-size: 12px;
+  color: var(--tk-muted);
+}
+
+.tk-rule-note {
+  flex: 1;
+  font-size: 12px;
+  color: var(--tk-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tk-rule-cd {
+  font-size: 12px;
+  color: var(--tk-muted);
+}
+
+.tk-rule-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tk-rule-chip {
+  font-size: 12px;
+  color: #595959;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tk-rule-chip.tk-rule-off {
+  opacity: .45;
+  text-decoration: line-through;
+}
+
+/* ==================== 论点日志 ==================== */
+.tk-thesis-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.tk-thesis-form select,
+.tk-thesis-form input {
+  padding: 4px 8px;
+  border: 1px solid var(--tk-line);
+  border-radius: 4px;
+  font-size: 13px;
+  outline: none;
+}
+
+.tk-thesis-form input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.tk-thesis-item {
+  border-left: 3px solid #e8e8e8;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  background: #fafafa;
+  border-radius: 0 4px 4px 0;
+}
+
+.tk-thesis-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--tk-muted);
+  flex-wrap: wrap;
+}
+
+.tk-kind {
+  font-weight: 600;
+  color: #333;
+}
+
+.tk-verdict {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.tk-verdict.tk-v-valid { background: #f6ffed; color: #389e0d; }
+.tk-verdict.tk-v-weakened { background: #fff7e6; color: #d46b08; }
+.tk-verdict.tk-v-broken { background: #fff1f0; color: #cf1322; }
+
+.tk-thesis-head .tk-time {
+  margin-left: 0;
+}
+
+.tk-thesis-text {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #333;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 补充：行交互与数据质量标记 */
+.tk-row {
+  cursor: pointer;
+}
+
+.tk-dq-partial {
+  background: #fff7e6;
+  color: #d46b08;
+  border-color: #ffd591;
+}
+
+.tk-dq-stale {
+  background: #f5f5f5;
+  color: #595959;
+  border-color: #d9d9d9;
+}
+
+.tk-thesis-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==================== P1：七维雷达 / 事件时间线 ==================== */
+
+/* 抽屉加宽后，迷你表在雷达右侧需要撑满剩余宽度 */
+.tk-radar-table .tk-mini-table {
+  width: 100%;
+}
+
+.tk-radar-wrap {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.tk-radar-box {
+  flex: 0 0 auto;
+  text-align: center;
+}
+
+.tk-radar {
+  display: block;
+}
+
+.tk-radar-cap {
+  max-width: 240px;
+  margin: 4px auto 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #8c8c8c;
+}
+
+.tk-radar-table {
+  flex: 1 1 340px;
+  min-width: 300px;
+}
+
+/* 列表「年化波动」列里的 Beta 角标 */
+.tk-beta {
+  margin-left: 5px;
+  font-size: 11px;
+  color: #8c8c8c;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-na {
+  color: #bfbfbf;
+}
+
+/* 列表「近期事件」列 */
+.tk-col-event {
+  max-width: 180px;
+  white-space: nowrap;
+}
+
+.tk-col-event .tk-ev {
+  display: inline-block;
+  max-width: 168px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  line-height: 1.6;
+  /* 涨红跌绿同口径：高重要性利好=红，高重要性利空=绿，中性=琥珀，低=灰 */
+}
+
+.tk-ev-good { background: #fff1f0; color: #cf1322; border-color: #ffccc7; }
+.tk-ev-bad  { background: #f6ffed; color: #389e0d; border-color: #b7eb8f; }
+.tk-ev-mid  { background: #fff7e6; color: #d46b08; border-color: #ffd591; }
+.tk-ev-low  { background: #fafafa; color: #8c8c8c; border-color: #eee; }
+
+/* 事件情绪标签（时间线内） */
+.tk-senti {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.tk-senti-good { background: #fff1f0; color: #cf1322; border-color: #ffccc7; }
+.tk-senti-bad  { background: #f6ffed; color: #389e0d; border-color: #b7eb8f; }
+.tk-senti-mid  { background: #f5f5f5; color: #595959; border-color: #e0e0e0; }
+
+/* 事件时间线：公告 / 预警 / 论点复核三类合并 */
+.tk-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.tk-tl-item {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.tk-tl-date {
+  flex: 0 0 82px;
+  padding-top: 2px;
+  font-size: 12px;
+  color: #8c8c8c;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-tl-body {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 10px 10px;
+  border-left: 3px solid #d9d9d9;
+}
+
+.tk-tl-announcement .tk-tl-body { border-left-color: #1890ff; }
+.tk-tl-alert .tk-tl-body { border-left-color: #fa8c16; }
+.tk-tl-thesis .tk-tl-body { border-left-color: #722ed1; }
+
+.tk-tl-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.tk-tl-kind {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: #f0f5ff;
+  color: #0958d9;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.tk-tl-status {
+  font-size: 11px;
+  color: #8c8c8c;
+}
+
+.tk-tl-title {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #262626;
+  word-break: break-word;
+}
+
+.tk-tl-detail {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #8c8c8c;
+  word-break: break-word;
+}
+
+.tk-tl-link {
+  color: #0958d9;
+  text-decoration: none;
+}
+
+.tk-tl-link:hover {
+  text-decoration: underline;
+}
+
+/* 归因证据链 P1 新增两类证据 */
+.tk-attr-risk {
+  background: #fff2e8;
+  color: #d4380d;
+  border-color: #ffbb96;
+}
+
+.tk-attr-event {
+  background: #f0f5ff;
+  color: #2f54eb;
+  border-color: #adc6ff;
+}
+
+.tk-attr-valuation {
+  background: #fffbe6;
+  color: #d48806;
+  border-color: #ffe58f;
+}
+
+/* 规则表单：后端模板可能给出 3 个参数控件，允许换行 */
+#tkRuleParamHint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
 }

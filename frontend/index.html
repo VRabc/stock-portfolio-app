@@ -15,6 +15,7 @@
         <span class="tab-btn active" data-view="holdings">持仓</span>
         <span class="tab-btn" data-view="position">仓位管理</span>
         <span class="tab-btn" data-view="watchlist">关注列表</span>
+        <span class="tab-btn" data-view="tracking">标的跟踪<span id="tkTabBadge" class="tk-tab-badge hidden">0</span></span>
       </div>
     </div>
     <div class="top-actions">
@@ -33,15 +34,15 @@
     <section class="asset-summary">
       <div class="summary-card">
         <div class="summary-label">总资产</div>
-        <div class="summary-value" id="totalAsset">¥ 0.00</div>
+        <div class="summary-value" id="totalAsset">¥ 0.000</div>
       </div>
       <div class="summary-card">
         <div class="summary-label">总成本</div>
-        <div class="summary-value" id="totalCost">¥ 0.00</div>
+        <div class="summary-value" id="totalCost">¥ 0.000</div>
       </div>
       <div class="summary-card">
         <div class="summary-label">总盈亏</div>
-        <div class="summary-value profit" id="totalProfit">¥ 0.00</div>
+        <div class="summary-value profit" id="totalProfit">¥ 0.000</div>
       </div>
       <div class="summary-card">
         <div class="summary-label">收益率</div>
@@ -148,18 +149,20 @@
           <input type="number" id="wlbStockPct" placeholder="如 10" min="0" max="100" step="0.1">
         </div>
         <div class="build-form-group">
-          <label>已有数量</label>
+          <label>已有数量 <span id="wlbQtyBadge" class="bc-badge hidden">已复用</span></label>
           <input type="number" id="wlbQty" placeholder="0" min="0" step="1">
+          <div class="bc-sub" id="wlbQtyHint"></div>
         </div>
       </div>
       <div class="search-suggest" id="wlbSuggest"></div>
       <div class="build-calc-result" id="wlbResult"></div>
     </div>
+    <div class="watchlist-order-bar hidden" id="watchlistOrderBar"></div>
     <div class="table-container" style="padding:0 24px 16px;">
       <table class="holdings-table">
         <thead>
           <tr>
-            <th>序号</th>
+            <th class="col-rank" title="按评级从高到低排序后的名次">名次</th>
             <th>股票代码</th>
             <th>股票名称</th>
             <th>市场</th>
@@ -169,12 +172,194 @@
             <th class="num">涨跌幅</th>
             <th class="num">股息率</th>
             <th>关注笔记</th>
-            <th>评级</th>
+            <th class="rating-th" title="已按评级从高到低排序">评级 <span class="sort-desc">↓</span></th>
             <th>操作</th>
           </tr>
         </thead>
         <tbody id="watchlistBody"></tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- ========== 标的跟踪页面 ========== -->
+  <div id="trackingView" class="hidden">
+    <div class="content-header">
+      <h3>标的跟踪 <span class="tk-sub" id="tkLastDate"></span></h3>
+      <div class="tk-header-actions">
+        <button id="tkAddBtn" class="btn btn-secondary">+ 加入跟踪</button>
+        <button id="tkRefreshBtn" class="btn btn-secondary" title="行情 / 估值 / 资金流，快速刷新">⚡ 快速刷新</button>
+        <button id="tkRefreshFullBtn" class="btn btn-secondary" title="额外拉取 5 年估值历史，重算真实分位">🔄 全量刷新</button>
+        <button id="tkAlertsBtn" class="btn btn-secondary">🔔 预警 <span id="tkAlertBadge" class="tk-badge hidden">0</span></button>
+        <button id="tkRulesBtn" class="btn btn-secondary">⚙️ 规则</button>
+      </div>
+    </div>
+
+    <!-- 态势总览 -->
+    <div class="tk-overview" id="tkOverview">
+      <div class="summary-card tk-card">
+        <div class="summary-label">跟踪标的</div>
+        <div class="summary-value" id="tkStatCount">0</div>
+        <div class="tk-card-sub" id="tkStatHolding"></div>
+      </div>
+      <div class="summary-card tk-card">
+        <div class="summary-label">平均态势分</div>
+        <div class="summary-value" id="tkStatAvg">--</div>
+        <div class="tk-card-sub">水位分 · 0-100</div>
+      </div>
+      <div class="summary-card tk-card">
+        <div class="summary-label">改善 / 走弱</div>
+        <div class="summary-value" id="tkStatDelta">--</div>
+        <div class="tk-card-sub">相较上一交易日</div>
+      </div>
+      <div class="summary-card tk-card">
+        <div class="summary-label">未读预警</div>
+        <div class="summary-value" id="tkStatAlerts">0</div>
+        <div class="tk-card-sub" id="tkStatAlertsSub">暂无待处理</div>
+      </div>
+    </div>
+
+    <div class="tk-toolbar">
+      <div class="tk-filters" id="tkFilters">
+        <span class="tk-chip active" data-filter="all">全部</span>
+        <span class="tk-chip" data-filter="holding">持仓</span>
+        <span class="tk-chip" data-filter="watch">关注</span>
+        <span class="tk-chip" data-filter="manual">手动</span>
+        <span class="tk-chip" data-filter="alert">有预警</span>
+      </div>
+      <div class="tk-toolbar-right">
+        <input type="text" id="tkSearch" class="tk-search" placeholder="搜索代码 / 名称 / 标签">
+        <span class="tk-tip" id="tkUpdatedAt"></span>
+      </div>
+    </div>
+
+    <div class="table-container tk-table-wrap">
+      <table class="holdings-table tk-table">
+        <thead>
+          <tr>
+            <th>标的</th>
+            <th>来源</th>
+            <th class="num">现价</th>
+            <th class="num">涨跌幅</th>
+            <th class="num tk-th-sortable" data-sort="score_total" title="点击排序">态势分 <span class="tk-sort-mark"></span></th>
+            <th class="num">日变化</th>
+            <th>态势</th>
+            <th>七维诊断</th>
+            <th class="num">PE 分位</th>
+            <th class="num">5 日主力</th>
+            <th class="num">年化波动</th>
+            <th>近期事件</th>
+            <th class="num">持仓权重</th>
+            <th class="num">成本盈亏</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="tkBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 标的详情抽屉 -->
+  <div id="tkDrawerMask" class="tk-drawer-mask hidden">
+    <div id="tkDrawer" class="tk-drawer">
+      <div class="tk-drawer-head">
+        <div>
+          <span class="tk-drawer-title" id="tkDrawerTitle">--</span>
+          <span class="tk-drawer-sub" id="tkDrawerSub"></span>
+        </div>
+        <span class="tk-drawer-close" id="tkDrawerClose">✕</span>
+      </div>
+      <div class="tk-drawer-body" id="tkDrawerBody"></div>
+    </div>
+  </div>
+
+  <!-- 加入跟踪弹窗 -->
+  <div id="tkAddModal" class="modal hidden">
+    <div class="modal-content" style="width:420px;">
+      <div class="modal-header">
+        <h3>加入跟踪池</h3>
+        <span class="close" data-modal="tkAddModal">&times;</span>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>股票代码 *</label>
+            <input type="text" id="tkAddCode" placeholder="如 600519 / 00700 / AAPL">
+          </div>
+          <div class="form-group">
+            <label>股票名称</label>
+            <input type="text" id="tkAddName" placeholder="可留空，自动获取">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>跟踪周期</label>
+            <select id="tkAddHorizon">
+              <option value="long">长线（估值/持仓适配优先）</option>
+              <option value="mid">中线</option>
+              <option value="short">短线（技术面/资金流优先）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>标签</label>
+            <input type="text" id="tkAddTags" placeholder="如 核心仓、观察">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>跟踪逻辑 / 论点</label>
+          <textarea id="tkAddThesis" rows="2" placeholder="记录你为什么跟踪它（可选）"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-cancel" data-modal="tkAddModal">取消</button>
+        <button class="btn btn-primary" id="tkAddSaveBtn">加入跟踪</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 预警中心弹窗 -->
+  <div id="tkAlertsModal" class="modal hidden">
+    <div class="modal-content" style="width:680px;">
+      <div class="modal-header">
+        <h3>预警中心</h3>
+        <span class="close" data-modal="tkAlertsModal">&times;</span>
+      </div>
+      <div class="tk-modal-tools">
+        <span class="tk-chip tk-chip-sm active" data-astatus="new">未读</span>
+        <span class="tk-chip tk-chip-sm" data-astatus="read">已读</span>
+        <span class="tk-chip tk-chip-sm" data-astatus="">全部</span>
+        <span class="tk-flex-spacer"></span>
+        <button class="btn btn-secondary btn-sm" id="tkReadAllBtn">全部标记已读</button>
+      </div>
+      <div class="modal-body tk-alerts-body" id="tkAlertsBody"></div>
+    </div>
+  </div>
+
+  <!-- 规则设置弹窗 -->
+  <div id="tkRulesModal" class="modal hidden">
+    <div class="modal-content" style="width:760px;">
+      <div class="modal-header">
+        <h3>跟踪规则</h3>
+        <span class="close" data-modal="tkRulesModal">&times;</span>
+      </div>
+      <div class="modal-body">
+        <div class="tk-rule-add" id="tkRuleAdd">
+          <select id="tkRuleType">
+            <option value="price">价格相对成本</option>
+            <option value="pct_change">单日涨跌幅</option>
+            <option value="ma_break">均线突破</option>
+            <option value="weight">持仓权重</option>
+          </select>
+          <span id="tkRuleParamHint" class="tk-rule-hint"></span>
+          <select id="tkRuleLevel">
+            <option value="P0">P0 高</option>
+            <option value="P1" selected>P1 中</option>
+            <option value="P2">P2 低</option>
+          </select>
+          <select id="tkRuleCode"></select>
+          <button class="btn btn-primary btn-sm" id="tkRuleAddBtn">+ 新增规则</button>
+        </div>
+        <div class="tk-rules-list" id="tkRulesList"></div>
+      </div>
     </div>
   </div>
 
@@ -233,7 +418,7 @@
     <section class="position-overview">
       <div class="summary-card position-card">
         <div class="summary-label">总资产</div>
-        <div class="summary-value" id="positionTotalAsset">¥ 0</div>
+        <div class="summary-value" id="positionTotalAsset">¥ 0.000</div>
         <div class="position-pct-bar">
           <div class="pct-fill pct-a" id="pctFillA"></div>
           <div class="pct-fill pct-hk-us" id="pctFillHKUS"></div>
@@ -242,12 +427,12 @@
       </div>
       <div class="summary-card position-card">
         <div class="summary-label">A 股仓位</div>
-        <div class="summary-value" id="positionACNY">¥ 0</div>
+        <div class="summary-value" id="positionACNY">¥ 0.000</div>
         <div class="position-category-list" id="positionCatA"></div>
       </div>
       <div class="summary-card position-card">
         <div class="summary-label">港美股仓位</div>
-        <div class="summary-value" id="positionHKUS">¥ 0</div>
+        <div class="summary-value" id="positionHKUS">¥ 0.000</div>
         <div class="position-category-list" id="positionCatHKUS"></div>
       </div>
     </section>
@@ -345,7 +530,7 @@
                 <option value="HKD">港币 HKD</option>
                 <option value="USD">美元 USD</option>
               </select>
-              <input type="number" id="cashAmount" class="cash-input" placeholder="金额" step="0.01" style="width:140px;padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px;margin-left:4px;">
+              <input type="number" id="cashAmount" class="cash-input" placeholder="金额" step="0.001" style="width:140px;padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px;margin-left:4px;">
               <button id="addCashBtn" class="btn btn-secondary" style="padding:4px 12px;font-size:13px;margin-left:4px;">+ 添加现金</button>
             </div>
           </div>
@@ -410,7 +595,7 @@
           </div>
           <div class="form-group">
             <label>成本价 *</label>
-            <input type="number" id="stockCost" placeholder="买入均价" step="0.01">
+            <input type="number" id="stockCost" placeholder="买入均价" step="0.001">
           </div>
         </div>
       </div>
@@ -499,6 +684,7 @@
     </div>
   </div>
   <script src="browser-api.js"></script>
+  <script src="tracking.js"></script>
   <script src="renderer.js"></script>
 
   <!-- 锁屏遮罩 -->

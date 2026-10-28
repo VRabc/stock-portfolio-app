@@ -1,4 +1,4 @@
-const { contextBridge } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
 const API_BASE = 'http://127.0.0.1:5800/api';
 
@@ -71,5 +71,52 @@ contextBridge.exposeInMainWorld('api', {
   getWatchlist: function() { return apiGet(API_BASE + '/watchlist'); },
   addWatchlist: function(data) { return apiPost(API_BASE + '/watchlist', data); },
   updateWatchlist: function(id, data) { return apiPut(API_BASE + '/watchlist/' + id, data); },
-  deleteWatchlist: function(id) { return apiDelete(API_BASE + '/watchlist/' + id); }
+  deleteWatchlist: function(id) { return apiDelete(API_BASE + '/watchlist/' + id); },
+
+  // 标的跟踪
+  getTrackPool: function(accountId) {
+    var url = accountId ? API_BASE + '/track/pool?account_id=' + accountId : API_BASE + '/track/pool';
+    return apiGet(url);
+  },
+  addTrackItem: function(data) { return apiPost(API_BASE + '/track/pool', data); },
+  updateTrackItem: function(id, data) { return apiPut(API_BASE + '/track/pool/' + id, data); },
+  deleteTrackItem: function(id) { return apiDelete(API_BASE + '/track/pool/' + id); },
+  refreshTrack: function(data) { return apiPost(API_BASE + '/track/refresh', data || {}); },
+  getTrackDetail: function(code, days) {
+    return apiGet(API_BASE + '/track/' + encodeURIComponent(code) + '/detail?days=' + (days || 60));
+  },
+  addTrackThesis: function(code, data) {
+    return apiPost(API_BASE + '/track/' + encodeURIComponent(code) + '/thesis', data);
+  },
+  getTrackRules: function(code, includeDisabled) {
+    var q = [];
+    if (code) q.push('code=' + encodeURIComponent(code));
+    if (includeDisabled) q.push('enabled_only=false');
+    return apiGet(API_BASE + '/track/rules' + (q.length ? '?' + q.join('&') : ''));
+  },
+  addTrackRule: function(data) { return apiPost(API_BASE + '/track/rules', data); },
+  updateTrackRule: function(id, data) { return apiPut(API_BASE + '/track/rules/' + id, data); },
+  deleteTrackRule: function(id) { return apiDelete(API_BASE + '/track/rules/' + id); },
+  getTrackAlerts: function(params) {
+    var q = [];
+    params = params || {};
+    if (params.status) q.push('status=' + encodeURIComponent(params.status));
+    if (params.code) q.push('code=' + encodeURIComponent(params.code));
+    if (params.limit) q.push('limit=' + params.limit);
+    return apiGet(API_BASE + '/track/alerts' + (q.length ? '?' + q.join('&') : ''));
+  },
+  updateTrackAlert: function(id, data) { return apiPost(API_BASE + '/track/alerts/' + id, data); },
+  readAllTrackAlerts: function() { return apiPost(API_BASE + '/track/alerts/read-all'); },
+  getTrackRuleMeta: function() { return apiGet(API_BASE + '/track/rule-meta'); },
+  // 系统通知（Electron 原生 Notification）
+  notify: function(payload) {
+    return ipcRenderer.invoke('notify', payload || {}).catch(function() {
+      return { ok: false, reason: 'ipc-error' };
+    });
+  },
+  // 点击系统通知后回到对应标的
+  onNotifyClick: function(handler) {
+    if (typeof handler !== 'function') return;
+    ipcRenderer.on('notify-click', function(_e, payload) { handler(payload || {}); });
+  }
 });
