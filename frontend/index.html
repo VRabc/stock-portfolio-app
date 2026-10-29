@@ -30,23 +30,26 @@
 
   <!-- ========== 主界面：资产总览 + 持仓表格 ========== -->
   <div id="holdingsView">
-    <!-- 资产总览卡片 -->
-    <section class="asset-summary">
-      <div class="summary-card">
+    <!-- 仓位总览卡片（轻量合并：与资产总览同壳切换显示） -->
+    <section class="position-overview hidden" id="positionOverviewBar">
+      <div class="summary-card position-card">
         <div class="summary-label">总资产</div>
-        <div class="summary-value" id="totalAsset">¥ 0.000</div>
+        <div class="summary-value" id="positionTotalAsset">¥ 0.000</div>
+        <div class="position-pct-bar">
+          <div class="pct-fill pct-a" id="pctFillA"></div>
+          <div class="pct-fill pct-hk-us" id="pctFillHKUS"></div>
+        </div>
+        <div class="position-pct-text"><span id="positionAPct">0%</span> A股 ｜ <span id="positionHKUSPct">0%</span> 港美股</div>
       </div>
-      <div class="summary-card">
-        <div class="summary-label">总成本</div>
-        <div class="summary-value" id="totalCost">¥ 0.000</div>
+      <div class="summary-card position-card">
+        <div class="summary-label">A 股仓位</div>
+        <div class="summary-value" id="positionACNY">¥ 0.000</div>
+        <div class="position-category-list" id="positionCatA"></div>
       </div>
-      <div class="summary-card">
-        <div class="summary-label">总盈亏</div>
-        <div class="summary-value profit" id="totalProfit">¥ 0.000</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-label">收益率</div>
-        <div class="summary-value profit" id="profitRate">0.00%</div>
+      <div class="summary-card position-card">
+        <div class="summary-label">港美股仓位</div>
+        <div class="summary-value" id="positionHKUS">¥ 0.000</div>
+        <div class="position-category-list" id="positionCatHKUS"></div>
       </div>
     </section>
 
@@ -100,6 +103,92 @@
             </tbody>
           </table>
         </div>
+      </main>
+
+      <!-- 仓位管理内容（共用侧边栏） -->
+      <main id="positionContent" class="content hidden">
+        <div class="content-header">
+          <h3 id="positionAccountTitle">全部账户 - 仓位管理</h3>
+        </div>
+
+        <!-- 持仓明细 -->
+        <section class="position-details">
+          <div class="position-section">
+            <h4>A 股持仓明细</h4>
+            <div class="table-container">
+              <table class="position-table" id="positionTableA">
+                <thead>
+                  <tr>
+                    <th>序号</th>
+                    <th>股票代码</th>
+                    <th>股票名称</th>
+                    <th>类别</th>
+                    <th class="num">市值(CNY)</th>
+                    <th class="num">涨跌幅</th>
+                    <th class="num">仓位占比</th>
+                  </tr>
+                </thead>
+                <tbody id="positionBodyA">
+                  <tr><td colspan="7" class="empty">暂无 A 股持仓</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="position-section">
+            <h4>港美股持仓明细</h4>
+            <div class="table-container">
+              <table class="position-table" id="positionTableHKUS">
+                <thead>
+                  <tr>
+                    <th>序号</th>
+                    <th>股票代码</th>
+                    <th>股票名称</th>
+                    <th>类别</th>
+                    <th class="num">市值(CNY)</th>
+                    <th class="num">涨跌幅</th>
+                    <th class="num">仓位占比</th>
+                  </tr>
+                </thead>
+                <tbody id="positionBodyHKUS">
+                  <tr><td colspan="7" class="empty">暂无港美股持仓</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 现金管理 -->
+          <div class="position-section">
+            <h4>现金</h4>
+            <div class="table-container">
+              <table class="position-table" id="positionTableCash">
+                <thead>
+                  <tr>
+                    <th>序号</th>
+                    <th>币种</th>
+                    <th>类别</th>
+                    <th class="num">金额</th>
+                    <th class="num">折合 CNY</th>
+                    <th class="num">仓位占比</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="positionBodyCash">
+                  <tr><td colspan="7" class="empty">点击下方添加现金</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="cash-actions" style="margin-top: 8px;">
+              <select id="cashCurrency" class="cash-select" style="padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px;">
+                <option value="CNY">人民币 CNY</option>
+                <option value="HKD">港币 HKD</option>
+                <option value="USD">美元 USD</option>
+              </select>
+              <input type="number" id="cashAmount" class="cash-input" placeholder="金额" step="0.001" style="width:140px;padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px;margin-left:4px;">
+              <button id="addCashBtn" class="btn btn-secondary" style="padding:4px 12px;font-size:13px;margin-left:4px;">+ 添加现金</button>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -413,133 +502,7 @@
       </div>
     </div>
   </div>
-  <div id="positionView" class="hidden">
-    <!-- 仓位总览卡片（跨全宽，放在主容器外面） -->
-    <section class="position-overview">
-      <div class="summary-card position-card">
-        <div class="summary-label">总资产</div>
-        <div class="summary-value" id="positionTotalAsset">¥ 0.000</div>
-        <div class="position-pct-bar">
-          <div class="pct-fill pct-a" id="pctFillA"></div>
-          <div class="pct-fill pct-hk-us" id="pctFillHKUS"></div>
-        </div>
-        <div class="position-pct-text"><span id="positionAPct">0%</span> A股 ｜ <span id="positionHKUSPct">0%</span> 港美股</div>
-      </div>
-      <div class="summary-card position-card">
-        <div class="summary-label">A 股仓位</div>
-        <div class="summary-value" id="positionACNY">¥ 0.000</div>
-        <div class="position-category-list" id="positionCatA"></div>
-      </div>
-      <div class="summary-card position-card">
-        <div class="summary-label">港美股仓位</div>
-        <div class="summary-value" id="positionHKUS">¥ 0.000</div>
-        <div class="position-category-list" id="positionCatHKUS"></div>
-      </div>
-    </section>
-
-    <!-- 主体区域：左侧账户列表 + 右侧仓位管理内容 -->
-    <div class="main-container">
-      <!-- 左侧账户列表 -->
-      <aside class="sidebar">
-        <div class="sidebar-header">
-          <span>账户列表</span>
-        </div>
-        <ul id="positionAccountList" class="account-list">
-          <li class="account-item active" data-id="all">
-            <span class="account-name">全部账户</span>
-          </li>
-        </ul>
-      </aside>
-
-      <!-- 右侧仓位管理内容 -->
-      <main id="positionContent" class="content">
-        <div class="content-header">
-          <h3 id="positionAccountTitle">全部账户 - 仓位管理</h3>
-        </div>
-
-        <!-- 持仓明细 -->
-        <section class="position-details">
-          <div class="position-section">
-            <h4>A 股持仓明细</h4>
-            <div class="table-container">
-              <table class="position-table" id="positionTableA">
-                <thead>
-                  <tr>
-                    <th>序号</th>
-                    <th>股票代码</th>
-                    <th>股票名称</th>
-                    <th>类别</th>
-                    <th class="num">市值(CNY)</th>
-                    <th class="num">涨跌幅</th>
-                    <th class="num">仓位占比</th>
-                  </tr>
-                </thead>
-                <tbody id="positionBodyA">
-                  <tr><td colspan="7" class="empty">暂无 A 股持仓</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="position-section">
-            <h4>港美股持仓明细</h4>
-            <div class="table-container">
-              <table class="position-table" id="positionTableHKUS">
-                <thead>
-                  <tr>
-                    <th>序号</th>
-                    <th>股票代码</th>
-                    <th>股票名称</th>
-                    <th>类别</th>
-                    <th class="num">市值(CNY)</th>
-                    <th class="num">涨跌幅</th>
-                    <th class="num">仓位占比</th>
-                  </tr>
-                </thead>
-                <tbody id="positionBodyHKUS">
-                  <tr><td colspan="7" class="empty">暂无港美股持仓</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- 现金管理 -->
-          <div class="position-section">
-            <h4>现金</h4>
-            <div class="table-container">
-              <table class="position-table" id="positionTableCash">
-                <thead>
-                  <tr>
-                    <th>序号</th>
-                    <th>币种</th>
-                    <th>类别</th>
-                    <th class="num">金额</th>
-                    <th class="num">折合 CNY</th>
-                    <th class="num">仓位占比</th>
-                    <th>操作</th>
-                  </tr>
-                </thead>
-                <tbody id="positionBodyCash">
-                  <tr><td colspan="7" class="empty">点击下方添加现金</td></tr>
-                </tbody>
-              </table>
-            </div>
-            <div class="cash-actions" style="margin-top: 8px;">
-              <select id="cashCurrency" class="cash-select" style="padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px;">
-                <option value="CNY">人民币 CNY</option>
-                <option value="HKD">港币 HKD</option>
-                <option value="USD">美元 USD</option>
-              </select>
-              <input type="number" id="cashAmount" class="cash-input" placeholder="金额" step="0.001" style="width:140px;padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px;margin-left:4px;">
-              <button id="addCashBtn" class="btn btn-secondary" style="padding:4px 12px;font-size:13px;margin-left:4px;">+ 添加现金</button>
-            </div>
-          </div>
-        </section>
-      </main>
-    </div>
-  </div>
-
-  <!-- 添加账户弹窗 -->
+<!-- 添加账户弹窗 -->
   <div id="accountModal" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">

@@ -144,14 +144,6 @@ body {
   display: none !important;
 }
 
-/* 资产总览 */
-.asset-summary {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  padding: 20px 24px;
-}
-
 .summary-card {
   background: #fff;
   border-radius: 8px;
@@ -179,33 +171,34 @@ body {
   color: #52c41a;
 }
 
-/* 主体布局 */
+/* 主体布局（实际高度由 #holdingsView .main-container 的 flex:1 决定） */
 .main-container {
   display: flex;
   padding: 0 24px 24px;
   gap: 16px;
-  height: calc(100vh - 56px - 140px);
+  height: auto;
 }
 
-/* ========== 仓位管理页面专用布局 ========== */
+/* ========== 持仓 / 仓位管理 共用外壳布局（轻量合并） ========== */
 
-/* 仓位管理整个视图撑满导航栏以下区域 */
-#positionView {
+/* 持仓视图作为共用外壳撑满导航栏以下区域：仓位总览卡 + 主容器 */
+#holdingsView {
   display: flex;
   flex-direction: column;
   height: calc(100vh - 56px);
   overflow: hidden;
 }
 
-/* 仓位总览卡片在顶部，不随滚动 */
-#positionView .position-overview {
+/* 仓位总览卡片不随滚动 */
+#holdingsView > section {
   flex-shrink: 0;
 }
 
 /* 主容器自适应剩余高度（覆盖通用 .main-container 的固定高度） */
-#positionView .main-container {
+#holdingsView .main-container {
   flex: 1;
   min-height: 0;
+  height: auto;
   overflow: hidden;
 }
 
@@ -626,6 +619,19 @@ body {
   text-align: center;
   color: #999;
   padding: 40px 0;
+}
+
+/* 持仓明细：按市场分区的组头行 */
+.holdings-table tr.market-section-row td {
+  background: #fafafa;
+  border-top: 1px solid #e5e7eb;
+  padding: 7px 12px;
+}
+
+.market-section-row .section-meta {
+  margin-left: 10px;
+  color: #888;
+  font-size: 12px;
 }
 
 /* 市场标签 */

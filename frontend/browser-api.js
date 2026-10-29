@@ -63,10 +63,6 @@
       return apiGet(API_BASE + '/stock/' + encodeURIComponent(code) + '/history-preview?date=' + encodeURIComponent(date));
     },
 
-    getAssetSummary: function(accountId) {
-      var url = accountId ? API_BASE + '/asset-summary?account_id=' + accountId : API_BASE + '/asset-summary';
-      return apiGet(url);
-    },
     getAssetHistory: function(days) {
       return apiGet(API_BASE + '/asset-history?days=' + (days || 30));
     },

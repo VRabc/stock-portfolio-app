@@ -58,7 +58,6 @@ function fmtMoney(v) {
 document.addEventListener('DOMContentLoaded', function() {
   loadAccounts();
   loadHoldings();
-  loadAssetSummary();
   bindEvents();
   // 每次启动自动刷新一次行情（延后执行，等本地后端服务就绪）
   setTimeout(function() { autoRefreshOnStartup(); }, 800);
@@ -79,23 +78,13 @@ function bindEvents() {
     el.addEventListener('click', function(e) { closeModal(this.dataset.modal); });
   });
 
-  // 主界面账户列表点击
+  // 主界面账户列表点击（持仓 / 仓位管理共用同一侧边栏）
   var holdingsAccountList = document.getElementById('accountList');
   if (holdingsAccountList) {
     holdingsAccountList.addEventListener('click', function(e) {
       var li = e.target.closest('.account-item');
       if (!li || e.target.classList.contains('account-input')) return;
-      switchAccount(li.dataset.id, 'holdings');
-    });
-  }
-
-  // 仓位管理账户列表点击
-  var positionAccountList = document.getElementById('positionAccountList');
-  if (positionAccountList) {
-    positionAccountList.addEventListener('click', function(e) {
-      var li = e.target.closest('.account-item');
-      if (!li || e.target.classList.contains('account-input')) return;
-      switchAccount(li.dataset.id, 'position');
+      switchAccount(li.dataset.id);
     });
   }
 
@@ -154,20 +143,24 @@ function bindEvents() {
   });
 }
 
-// ========== 视图切换 ==========
+// ========== 视图切换（持仓 / 仓位管理共用外壳，仅切换顶部卡片与内容区） ==========
 function switchView(view) {
   document.querySelectorAll('.tab-btn').forEach(function(tab) {
     tab.classList.toggle('active', tab.dataset.view === view);
   });
 
-  var holdingsView = document.getElementById('holdingsView');
-  var positionView = document.getElementById('positionView');
+  var shell = document.getElementById('holdingsView');
+  var positionOverviewBar = document.getElementById('positionOverviewBar');
+  var holdingsContent = document.getElementById('holdingsContent');
+  var positionContent = document.getElementById('positionContent');
   var watchlistView = document.getElementById('watchlistView');
   var trackingView = document.getElementById('trackingView');
-  if (holdingsView && positionView) {
-    holdingsView.classList.toggle('hidden', view !== 'holdings');
-    positionView.classList.toggle('hidden', view !== 'position');
-  }
+
+  var inHp = (view === 'holdings' || view === 'position');
+  if (shell) shell.classList.toggle('hidden', !inHp);
+  if (positionOverviewBar) positionOverviewBar.classList.toggle('hidden', view !== 'position');
+  if (holdingsContent) holdingsContent.classList.toggle('hidden', view !== 'holdings');
+  if (positionContent) positionContent.classList.toggle('hidden', view !== 'position');
   if (watchlistView) {
     watchlistView.classList.toggle('hidden', view !== 'watchlist');
   }
@@ -184,18 +177,17 @@ function switchView(view) {
   }
 }
 
-// ========== 账户切换（共用） ==========
-function switchAccount(accountId, source) {
+// ========== 账户切换（共用侧边栏，一次切换全部联动） ==========
+function switchAccount(accountId) {
   store.setState('currentAccountId', accountId);
   updateActiveItem('accountList');
-  updateActiveItem('positionAccountList');
 
-  if (source === 'holdings') {
-    document.getElementById('currentAccountTitle').textContent =
-      accountId === 'all' ? '全部持仓' : (store.state.accounts.find(function(a) { return a.id == accountId; })?.name + ' - 持仓');
-    loadHoldings();
-    loadAssetSummary();
-  } else if (source === 'position') {
+  document.getElementById('currentAccountTitle').textContent =
+    accountId === 'all' ? '全部持仓' : (store.state.accounts.find(function(a) { return a.id == accountId; })?.name + ' - 持仓');
+  loadHoldings();
+  // 仓位管理内容可见时同步刷新其数据；不可见时由 switchView 进入时加载
+  var positionContent = document.getElementById('positionContent');
+  if (positionContent && !positionContent.classList.contains('hidden')) {
     loadPositionSummaryData();
   }
 }
@@ -219,7 +211,6 @@ async function loadAccounts() {
 
 function renderAccountList() {
   renderAccountListView('accountList');
-  renderAccountListView('positionAccountList');
 }
 
 // ========== 设置面板 ==========
@@ -356,13 +347,7 @@ function updateTitleAfterRender(listId) {
     } else {
       document.getElementById('currentAccountTitle').textContent = '全部持仓';
     }
-  } else if (listId === 'positionAccountList') {
-    if (store.state.currentAccountId !== 'all') {
-      var acc = store.state.accounts.find(function(a) { return a.id == store.state.currentAccountId; });
-      if (acc) document.getElementById('positionAccountTitle').textContent = acc.name + ' - 仓位管理';
-    } else {
-      document.getElementById('positionAccountTitle').textContent = '全部账户 - 仓位管理';
-    }
+    // 仓位管理标题由 renderPositionSummary 按 data.account_name 刷新，此处无需处理
   }
 }
 
@@ -377,7 +362,6 @@ async function deleteAccountAction(id, name) {
       }
       await loadAccounts();
       loadHoldings();
-      loadAssetSummary();
       loadPositionSummaryData();
     } else {
       showToast(result?.msg || '删除失败', 'error');
@@ -470,7 +454,6 @@ async function saveAccount() {
     showToast('账户添加成功', 'success');
     loadAccounts();
     loadHoldings();
-    loadAssetSummary();
   } else {
     showToast(result.msg || '添加失败', 'error');
   }
@@ -579,7 +562,7 @@ function renderDonutCharts() {
   document.getElementById('holdingsChartContainer').innerHTML = html;
 }
 
-// ========== 具体账户 → 持仓明细表 ==========
+// ========== 具体账户 → 持仓明细表（按市场分区：A股 / 港股 / 美股） ==========
 function renderHoldingsDetailTable() {
   var holdings = store.state.holdings;
   var tbody = document.getElementById('holdingsBody');
@@ -588,7 +571,33 @@ function renderHoldingsDetailTable() {
     return;
   }
 
-  tbody.innerHTML = holdings.map(function(h, idx) {
+  var MARKETS = ['A', 'HK', 'US'];
+  var marketLabel = { A: 'A股', HK: '港股', US: '美股' };
+  var groups = { A: [], HK: [], US: [] };
+  holdings.forEach(function(h) {
+    var m = MARKETS.indexOf(h.market) !== -1 ? h.market : 'A';
+    groups[m].push(h);
+  });
+
+  var html = '';
+  MARKETS.forEach(function(m) {
+    var list = groups[m];
+    if (!list.length) return;
+
+    // 组头小计
+    var sumValue = 0, sumProfit = 0;
+    list.forEach(function(h) {
+      sumValue += h.market_value_cny || 0;
+      sumProfit += h.profit_cny !== undefined ? h.profit_cny : (h.profit || 0);
+    });
+    html += '<tr class="market-section-row market-section-' + m + '">' +
+      '<td colspan="12">' +
+        '<span class="market-badge market-' + m + '">' + marketLabel[m] + '</span>' +
+        '<span class="section-meta">' + list.length + ' 只 · 市值合计 ¥ ' + fmtMoney(sumValue) +
+        ' · 盈亏 ¥ ' + (sumProfit >= 0 ? '+' : '') + fmtNum(sumProfit) + '</span>' +
+      '</td></tr>';
+
+    html += list.map(function(h, idx) {
     var profitClass = h.profit >= 0 ? 'profit-positive' : 'profit-negative';
     var price = h.current_price || '-';
     var marketLabel = { A: 'A股', HK: '港股', US: '美股' }[h.market] || 'A股';
@@ -613,8 +622,10 @@ function renderHoldingsDetailTable() {
       '<td class="num ' + profitClass + '">' + profitRate + '%</td>' +
       '<td style="white-space:nowrap;"><button class="action-btn delete" onclick="deleteHolding(' + h.id + ')">删除</button></td>' +
       '</tr>';
-  }).join('');
+    }).join('');
+  });
 
+  tbody.innerHTML = html;
   bindInlineEdit();
 }
 
@@ -677,7 +688,6 @@ async function saveInlineField(id, payload, cell, oldHolding) {
       showToast('已保存', 'success');
       setTimeout(function() { cell.classList.remove('cell-saved'); }, 1500);
       loadHoldings();
-      loadAssetSummary();
     } else {
       cell.classList.add('cell-error');
       showToast(result?.msg || '保存失败', 'error');
@@ -725,7 +735,6 @@ function bindAccountEdit() {
           if (result && result.success) {
             showToast('所属账户已更新', 'success');
             loadHoldings();
-            loadAssetSummary();
           } else {
             showToast(result?.msg || '保存失败', 'error');
             cell.innerHTML = '<span class="account-name-text">' + escHtml(oldHolding.account_name) + '</span>';
@@ -975,7 +984,6 @@ try {
         var savedPrice = result.current_price ? ' 现价 ' + fmtNum(result.current_price) : '';
         showToast('添加持仓成功' + savedName + savedPrice, 'success');
         await loadHoldings();
-        await loadAssetSummary();
         loadPositionSummaryData();
       } else {
         showToast(result.msg || '添加失败', 'error');
@@ -991,7 +999,6 @@ async function deleteHolding(id) {
     await window.api.deleteHolding(id);
     showToast('删除成功', 'success');
     await loadHoldings();
-    await loadAssetSummary();
     loadPositionSummaryData();
   } catch (e) {
     showToast('删除失败', 'error');
@@ -1096,7 +1103,6 @@ async function refreshPrices() {
       throw new Error((result && result.message) || '后端服务未就绪');
     }
     await loadHoldings();
-    await loadAssetSummary();
     loadPositionSummaryData();
     loadWatchlist();
     var now = new Date();
@@ -1137,33 +1143,6 @@ function autoRefreshOnStartup(attempt) {
   });
 }
 
-
-// ========== 资产统计 ==========
-async function loadAssetSummary() {
-  try {
-    var accId = store.state.currentAccountId === 'all' ? null : store.state.currentAccountId;
-    var data = await window.api.getAssetSummary(accId);
-    document.getElementById('totalAsset').textContent = '¥ ' + fmtMoney(data.total_asset);
-    document.getElementById('totalCost').textContent = '¥ ' + fmtMoney(data.total_cost);
-
-    var profitEl = document.getElementById('totalProfit');
-    var rateEl = document.getElementById('profitRate');
-    var profitClass = data.total_profit >= 0 ? 'positive' : 'negative';
-    profitEl.className = 'summary-value profit ' + profitClass;
-    rateEl.className = 'summary-value profit ' + profitClass;
-    profitEl.textContent = (data.total_profit >= 0 ? '¥ +' : '¥ ') + fmtMoney(data.total_profit);
-    rateEl.textContent = (data.profit_rate >= 0 ? '+' : '') + data.profit_rate.toFixed(2) + '%';
-
-    var rates = data.exchange_rates || {};
-    var rateParts = [];
-    if (rates.HKD_CNY) rateParts.push('HKD/CNY=' + rates.HKD_CNY);
-    if (rates.USD_CNY) rateParts.push('USD/CNY=' + rates.USD_CNY);
-    if (rateParts.length) {
-      document.getElementById('updateTime').textContent =
-        new Date().toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'}) + ' | 汇率: ' + rateParts.join(', ');
-    }
-  } catch (e) { console.error('加载资产统计失败', e); }
-}
 
 // ========== 弹窗工具 ==========
 function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
